@@ -3,12 +3,15 @@
 type RouteErrorStateProps = {
   title: string;
   description: string;
+  /** The underlying error, shown so a device without a console can report it. */
+  detail?: string;
   reset: () => void;
 };
 
 export function RouteErrorState({
   title,
   description,
+  detail,
   reset,
 }: RouteErrorStateProps) {
   return (
@@ -20,6 +23,11 @@ export function RouteErrorState({
       <p className="mt-3 max-w-2xl text-sm leading-7 text-ink/75">
         {description}
       </p>
+      {detail ? (
+        <p className="mt-3 max-w-2xl break-words rounded-xl bg-ink/5 px-3 py-2 font-mono text-xs leading-5 text-ink/70">
+          {detail}
+        </p>
+      ) : null}
       <button
         type="button"
         onClick={reset}

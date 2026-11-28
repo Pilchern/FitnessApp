@@ -53,6 +53,10 @@ const nextConfig: NextConfig = {
     "@fitness-app/infrastructure",
     "@fitness-app/integrations",
     "@fitness-app/jobs",
+    // zod ships optional chaining and `??`, which Safari 12 cannot parse.
+    // Next does not downlevel node_modules unless listed here; without this
+    // the knee test, settings and strength chunks fail to load on iOS 12.
+    "zod",
   ],
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
