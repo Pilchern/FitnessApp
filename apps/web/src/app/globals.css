@@ -2,6 +2,17 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Preflight's button reset is written with :where(), which Safari before 14
+   cannot parse, so it drops the whole rule and iOS 12 paints its grey native
+   button background. Same reset, plain selector; utility classes still win. */
+@layer base {
+  button {
+    -webkit-appearance: button;
+    background-color: transparent;
+    background-image: none;
+  }
+}
+
 :root {
   color-scheme: light;
   background: #f4f5f7;

@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { copyText } from "@/lib/client/copy-text";
 
 /** Copies the plain-text summary for the LifeOS Sunday review. */
 export function CopySummaryButton({ text }: { text: string }) {
   const [copied, setCopied] = useState<"idle" | "done" | "failed">("idle");
   async function copy() {
     try {
-      await navigator.clipboard.writeText(text);
+      await copyText(text);
       setCopied("done");
     } catch {
       setCopied("failed");

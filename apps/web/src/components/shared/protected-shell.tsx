@@ -118,9 +118,11 @@ export function ProtectedShell({
         <main className="min-w-0 flex-1 lg:py-2">{children}</main>
       </div>
 
+      {/* inset-x/y rather than inset-0: Safari before 14.1 ignores the
+          inset shorthand, which left this sheet zero pixels wide. */}
       {isMoreOpen ? (
         <div
-          className="fixed inset-0 z-40 bg-ink/40 lg:hidden"
+          className="fixed inset-x-0 inset-y-0 z-40 bg-ink/40 lg:hidden"
           onClick={() => setIsMoreOpen(false)}
         >
           <div
