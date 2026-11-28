@@ -86,7 +86,9 @@ export function useBeep() {
         const gain = ctx.createGain();
         osc.frequency.value = 880;
         gain.gain.value = 0.15;
-        osc.connect(gain).connect(ctx.destination);
+        // Not chained: old WebKit's connect() returns undefined.
+        osc.connect(gain);
+        gain.connect(ctx.destination);
         const at = ctx.currentTime + i * 0.25;
         osc.start(at);
         osc.stop(at + 0.15);

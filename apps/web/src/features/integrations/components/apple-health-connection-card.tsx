@@ -13,6 +13,7 @@ import type {
   AppleHealthWebhookTokenActionState,
   IntegrationsPageData,
 } from "../types";
+import { copyText } from "@/lib/client/copy-text";
 
 type AppleHealthConnectionCardProps = {
   configured: boolean;
@@ -117,10 +118,12 @@ function CodeLine({ value }: { value: string }) {
   const [copied, setCopied] = useState(false);
 
   function handleCopy() {
-    void navigator.clipboard.writeText(value).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    });
+    copyText(value)
+      .then(() => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      })
+      .catch(() => {});
   }
 
   return (
