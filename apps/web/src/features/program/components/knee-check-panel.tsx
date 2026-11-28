@@ -6,6 +6,7 @@ import type {
   KneeReadinessStatus,
   KneeSwelling,
 } from "@fitness-app/domain";
+import { requestFormSubmit } from "@/lib/client/request-form-submit";
 import { logKneeCheckAction } from "../actions";
 
 const SWELLING: { value: KneeSwelling; label: string }[] = [
@@ -83,7 +84,7 @@ export function KneeCheckPanel({
     if (!touched.current) return;
     if (swelling != null && pain != null && extension != null) {
       touched.current = false;
-      formRef.current?.requestSubmit();
+      requestFormSubmit(formRef.current);
     }
   }, [swelling, pain, extension]);
 

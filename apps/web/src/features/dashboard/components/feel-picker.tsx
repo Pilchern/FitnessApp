@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { startTransition, useActionState } from "react";
 import { logFeelingAction } from "@/features/recovery/actions";
 
 /** Five taps on the 1-10 readiness scale; 3 or less caps the score at low. */
@@ -20,6 +20,15 @@ type FeelPickerProps = {
 
 export function FeelPicker({ date, current }: FeelPickerProps) {
   const [state, action, pending] = useActionState(logFeelingAction, {});
+  // Built here rather than read from the clicked submit button: Safari before
+  // 15.4 has no SubmitEvent.submitter, so React never saw which button was
+  // tapped and the rating was dropped from the form data.
+  const save = (readinessLevel: number) => {
+    const formData = new FormData();
+    formData.set("checkinDate", date);
+    formData.set("readinessLevel", String(readinessLevel));
+    startTransition(() => action(formData));
+  };
   const nearest =
     current == null
       ? null
@@ -30,16 +39,14 @@ export function FeelPicker({ date, current }: FeelPickerProps) {
         ).value;
 
   return (
-    <form action={action} className="mt-4">
-      <input type="hidden" name="checkinDate" value={date} />
+    <div className="mt-4">
       <p className="text-sm text-ink/70">How do you feel this morning?</p>
       <div className="mt-2 grid grid-cols-5 gap-1.5">
         {OPTIONS.map((o) => (
           <button
             key={o.value}
-            type="submit"
-            name="readinessLevel"
-            value={o.value}
+            type="button"
+            onClick={() => save(o.value)}
             disabled={pending}
             aria-pressed={nearest === o.value}
             className={`rounded-full border px-1 py-2 text-xs font-medium transition ${
@@ -55,6 +62,6 @@ export function FeelPicker({ date, current }: FeelPickerProps) {
       {state.error ? (
         <p className="mt-2 text-sm text-ember">{state.error}</p>
       ) : null}
-    </form>
+    </div>
   );
 }
