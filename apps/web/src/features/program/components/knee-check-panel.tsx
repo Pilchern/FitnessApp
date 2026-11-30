@@ -33,7 +33,7 @@ const STATUS: Record<
   knee_off: {
     label: "Knee day off",
     detail:
-      "Leg block becomes 15 min ROM + walk. Upper still runs. Thursday intervals become Zone 2.",
+      "Leg block becomes 15 min ROM + walk. Upper still runs. Interval rides become Zone 2.",
     tone: "border-ember/40 bg-ember/15 text-ember",
   },
 };

@@ -168,7 +168,10 @@ export function plannedVo2IntervalMinutes(
   settings: ProgramSettings,
 ): number | null {
   const vo2 = plan.sessions.some(
-    (s) => s.visible && s.ride?.kind === "vo2_intervals",
+    (s) =>
+      s.visible &&
+      s.ride?.kind === "vo2_intervals" &&
+      s.ride.monthly !== "bike_test",
   );
   return vo2
     ? (cardioWeekPlan(settings, plan.date)?.intervalMinutes ?? null)

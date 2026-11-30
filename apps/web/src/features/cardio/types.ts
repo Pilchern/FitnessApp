@@ -57,5 +57,11 @@ export type CardioFormValues = {
   resistanceMax: string;
   intervalStructure: string;
   rpe: string;
+  /** Bike test / HR recovery: HR 1 and 2 min after the effort. */
+  hrPlus1Min: string;
+  hrPlus2Min: string;
+  /** Monthly nasal-only ride: "" (not one), "pass" or "fail". */
+  nasalOnly: "" | "pass" | "fail";
+  nasalMinutes: string;
   notes: string;
 };

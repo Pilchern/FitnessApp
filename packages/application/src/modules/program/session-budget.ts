@@ -39,6 +39,8 @@ export type BudgetItem = {
   supersetOrder: number | null;
   /** The row's RIR target; null = RIR not logged (plyos, Nordics). */
   rirTarget?: number | null;
+  /** Floor on rest between sets (Block 3 compounds: 180 s). */
+  restSecondsMin?: number | null;
 };
 
 /** "A1", "A2"; null outside a superset. */
@@ -57,6 +59,32 @@ export function restSecondsFor(
   if (category === "main") return settings.restMainSeconds;
   if (category === "plyo") return settings.restPlyoSeconds;
   return settings.restAccessorySeconds;
+}
+
+/** Straight-set rest: the Settings rest, raised to the row's floor. */
+function straightRest(item: BudgetItem, settings: BudgetSettings) {
+  return Math.max(
+    restSecondsFor(item.category, settings),
+    item.restSecondsMin ?? 0,
+  );
+}
+
+/**
+ * Rest at the end of a superset round: the pair rest, raised so the time
+ * from one heavy set to the next (partners' work included) meets the
+ * highest floor in the group. The partner fills the gap.
+ */
+function pairRest(group: BudgetItem[], settings: BudgetSettings) {
+  let rest = settings.restPairSeconds;
+  for (const item of group) {
+    const floor = item.restSecondsMin ?? 0;
+    if (floor <= 0) continue;
+    const partnerWork = group
+      .filter((g) => g !== item)
+      .reduce((sum, g) => sum + sides(g) * workSeconds(g, settings), 0);
+    rest = Math.max(rest, floor - partnerWork);
+  }
+  return rest;
 }
 
 function sides(item: Pick<BudgetItem, "sideMode">) {
@@ -118,20 +146,20 @@ export function workingSeconds(
       total +=
         item.sets *
           (sides(item) * workSeconds(item, settings) +
-            restSecondsFor(item.category, settings)) +
+            straightRest(item, settings)) +
         (item.leftExtraSets ?? 0) *
-          (workSeconds(item, settings) +
-            restSecondsFor(item.category, settings));
+          (workSeconds(item, settings) + straightRest(item, settings));
       continue;
     }
     const rounds = Math.max(...group.map((i) => i.sets));
+    const roundRest = pairRest(group, settings);
     for (let round = 1; round <= rounds; round += 1) {
       for (const item of group) {
         if (item.sets >= round) {
           total += sides(item) * workSeconds(item, settings);
         }
       }
-      total += settings.restPairSeconds;
+      total += roundRest;
     }
     // Extra left sets inside a superset: one side, then the pair rest.
     for (const item of group) {
@@ -228,11 +256,11 @@ export function restAfterSet(
     }
     const first = group[0] as BudgetItem;
     return {
-      seconds: settings.restPairSeconds,
+      seconds: pairRest(group, settings),
       next: `Then ${[supersetLabel(first), first.name].filter(Boolean).join(" ")}`,
     };
   }
-  return { seconds: restSecondsFor(item.category, settings), next: null };
+  return { seconds: straightRest(item, settings), next: null };
 }
 
 /** Budget items for what actually runs today (gated-off and knee-off work left out). */
@@ -250,6 +278,7 @@ export function plannedBudgetItems(planned: PlannedSession): BudgetItem[] {
       secondsTarget: p.exercise.secondsTarget,
       supersetGroup: p.exercise.supersetGroup ?? null,
       supersetOrder: p.exercise.supersetOrder ?? null,
+      restSecondsMin: p.exercise.restSecondsMin ?? null,
     }));
 }
 

@@ -26,13 +26,19 @@ import {
   type ProgramSettings,
 } from "./program-settings";
 import {
+  BIKE_TEST_NAME,
+  BIKE_TEST_STRUCTURE,
   cardioWeekPlan,
+  isFirstWeekdayOfMonth,
+  NASAL_COOLDOWN,
+  NASAL_ONLY_NOTE,
+  RIDE_HYDRATION,
   SPRINT_FINISHER,
-  SPRINT_FINISHER_DAY,
   vo2Structure,
   vo2Target,
   zone2Target,
   type CardioPlanSettings,
+  type MonthlyRideCheck,
   type RideGoals,
 } from "./cardio-plan";
 
@@ -223,8 +229,13 @@ export type PlannedRide = {
   note: string | null;
   /** Heart rate target from Settings (Zone 2 band or the VO2 target). */
   target?: string | null;
-  /** Thursday sprint finisher, once sprint_finisher_cleared is on. */
+  /** Zone 2 ride sprints, once sprint_finisher_cleared is on. */
   finisher?: string | null;
+  /** Monthly check on this ride: the bike test or a nasal-only ride. */
+  monthly?: MonthlyRideCheck | null;
+  /** Nasal cool-down and hydration lines, on every ride. */
+  cooldown?: string | null;
+  hydration?: string | null;
   /** Power, cadence, resistance and HR goals from ride history (rideGoals). */
   goals?: RideGoals | null;
 };
@@ -408,22 +419,51 @@ export function buildDayPlan(
     }
 
     if (ride) {
+      // Monthly checks run only on a full-strength day: not on a hold or
+      // knee-off check, not after a walk-jog, and (bike test) only once the
+      // intervals ride itself runs (gate open).
+      const fullDay =
+        readiness !== "knee_off" && readiness !== "hold" && !walkJogToday;
+      const monthly: MonthlyRideCheck | null =
+        !fullDay || !isFirstWeekdayOfMonth(date)
+          ? null
+          : ride.kind === "vo2_intervals"
+            ? "bike_test"
+            : ride.kind === "zone2_long"
+              ? "nasal_only"
+              : null;
+      if (monthly === "bike_test") {
+        name = BIKE_TEST_NAME;
+        ride = {
+          ...ride,
+          structure: BIKE_TEST_STRUCTURE,
+          minutesMin: 25,
+          minutesMax: 30,
+        };
+      }
       ride = {
         ...ride,
         target: isZone2Ride(ride.kind)
           ? zone2Target(settings)
-          : ride.kind === "vo2_intervals"
+          : ride.kind === "vo2_intervals" && monthly !== "bike_test"
             ? vo2Target(settings)
             : null,
+        // The sprints follow the midweek Zone 2 ride whatever day it is on;
+        // never on a gated or knee-off downgrade of an interval ride.
         finisher:
           cardio?.sprintFinisher &&
-          session.dayOfWeek === SPRINT_FINISHER_DAY &&
+          session.rideKind === "zone2" &&
           ride.kind === "zone2" &&
-          readiness !== "knee_off" &&
-          readiness !== "hold" &&
-          !walkJogToday
+          fullDay
             ? SPRINT_FINISHER
             : null,
+        monthly,
+        note:
+          monthly === "nasal_only"
+            ? [ride.note, NASAL_ONLY_NOTE].filter(Boolean).join(" ")
+            : ride.note,
+        cooldown: NASAL_COOLDOWN,
+        hydration: RIDE_HYDRATION,
       };
     }
 

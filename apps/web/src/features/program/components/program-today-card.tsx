@@ -7,6 +7,7 @@ import type {
 import { AdherenceBanners, Scorecard, StreakLine } from "./adherence";
 import { STATUS_LABEL, dayShort } from "../helpers";
 import { KneeCheckPanel } from "./knee-check-panel";
+import { SorenessPanel } from "./soreness-panel";
 import { MakeUpControl } from "./make-up-control";
 import { SkipControl } from "./session-outcome-controls";
 import {
@@ -198,6 +199,13 @@ export function ProgramSessionList({
                 {s.ride?.finisher ? (
                   <p className="text-xs text-ink/70">{s.ride.finisher}</p>
                 ) : null}
+                {s.ride?.cooldown ? (
+                  <p className="text-xs text-ink/60">
+                    {[s.ride.cooldown, s.ride.hydration]
+                      .filter(Boolean)
+                      .join(" ")}
+                  </p>
+                ) : null}
                 {s.ride?.note ? (
                   <p className="text-xs font-medium text-ember">
                     {s.ride.note}
@@ -308,6 +316,34 @@ export function ProgramTodayCard({
           required={liftPending}
         />
       )}
+
+      {lift && isDone(lift) ? null : (
+        <SorenessPanel
+          date={today.today}
+          level={today.soreness.level}
+          guidance={today.soreness.guidance}
+        />
+      )}
+
+      {today.testWeek ? (
+        <div className="rounded-2xl border border-pine/25 bg-pine/5 px-4 py-3 text-xs text-ink/75">
+          <p className="font-semibold text-ink">Fitness test week</p>
+          <p className="mt-0.5">
+            {today.testWeek.label ?? "No test today."}{" "}
+            <Link href="/program/tests" className="font-semibold text-pine">
+              Log tests →
+            </Link>
+          </p>
+        </div>
+      ) : today.retest ? (
+        <p className="rounded-2xl border border-ink/10 bg-sand/60 px-4 py-2 text-xs text-ink/75">
+          Monthly retest: {today.retest.label} is your weakest area (
+          {today.retest.pctOfTarget}% of target).{" "}
+          <Link href="/program/tests" className="font-semibold text-pine">
+            Tests →
+          </Link>
+        </p>
+      ) : null}
 
       {detailed && liftPending && today.warmUp ? (
         <p className="rounded-2xl bg-pine/5 px-4 py-3 text-xs text-ink/75">

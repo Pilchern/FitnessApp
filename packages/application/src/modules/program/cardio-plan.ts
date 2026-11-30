@@ -53,9 +53,6 @@ export const VO2_WARM_UP_MINUTES = 10;
 export const VO2_COOL_DOWN_MINUTES = 5;
 export const VO2_INTERVAL_COUNT = 4;
 
-/** The Thursday sprint finisher runs on this weekday (0 = Sunday). */
-export const SPRINT_FINISHER_DAY = 4;
-
 export type CardioWeekPlan = {
   week: number;
   /** Work interval length; recovery between intervals is the same. */
@@ -110,8 +107,32 @@ export function vo2Target(settings: Pick<CardioPlanSettings, "vo2TargetHr">) {
   return `HR ${settings.vo2TargetHr}+ by the end of each interval.`;
 }
 
+/** Program v2.22: the last part of the 45-min Zone 2 ride. */
 export const SPRINT_FINISHER =
-  "Then 4-6 x 20-30 s all-out, 2-3 min easy between.";
+  "Then 6 x 20 s all-out / 40 s easy: seated, cadence-driven, current resistance, no standing.";
+
+/** Every ride ends with this (program v2.22). */
+export const NASAL_COOLDOWN = "Cool-down: 3 min easy, nasal breathing only.";
+/** Hydration cue on every ride (program v2.22). */
+export const RIDE_HYDRATION = "Drink ~6 oz every 15-20 min.";
+
+/**
+ * Monthly checks on the first ride of a kind in the month (day 1-7):
+ * the 4x4 ride becomes the 10-min max-distance bike test, the Saturday long
+ * ride is ridden nasal-only.
+ */
+export type MonthlyRideCheck = "bike_test" | "nasal_only";
+
+export const BIKE_TEST_NAME = "10-min max-distance test";
+export const BIKE_TEST_STRUCTURE =
+  "10 min warm-up; 10 min max distance, seated; then cool-down. Log distance, avg HR, max HR, and HR at +1 and +2 min after the 10 min.";
+export const NASAL_ONLY_NOTE =
+  "Nasal-only ride this week: breathe through the nose the whole ride. Log pass/fail and minutes held nasal.";
+
+/** True on the first seven days of the month: that weekday's first occurrence. */
+export function isFirstWeekdayOfMonth(date: IsoDate) {
+  return Number(date.slice(8, 10)) <= 7;
+}
 
 /** Watts a ride goal moves by when the evidence says go up or back off. */
 export const RIDE_WATT_STEP = 5;

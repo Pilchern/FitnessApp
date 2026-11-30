@@ -89,6 +89,6 @@ export const KNEE_STATUS_COPY: Record<
   knee_off: {
     label: "Knee day off",
     detail:
-      "Leg block becomes 15 min of ROM and an easy walk. Upper body still runs. Thursday intervals become Zone 2.",
+      "Leg block becomes 15 min of ROM and an easy walk. Upper body still runs. Interval rides become Zone 2.",
   },
 };
