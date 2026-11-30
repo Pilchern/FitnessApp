@@ -10,6 +10,7 @@ import { KneeCheckPanel } from "./knee-check-panel";
 import { SorenessPanel } from "./soreness-panel";
 import { MakeUpControl } from "./make-up-control";
 import { SkipControl } from "./session-outcome-controls";
+import { CheckOffControl } from "./check-off-control";
 import {
   RIDE_KIND_LABEL,
   rideGoalLines,
@@ -146,11 +147,29 @@ export function ProgramSessionList({
                     ✓ Done
                   </span>
                 )
-              ) : controls &&
-                s.visible &&
-                s.type !== "test" &&
-                s.type !== "rest" ? (
-                <SkipControl session={s} date={date} />
+              ) : s.checkable && s.checkedOff ? (
+                controls ? (
+                  <CheckOffControl sessionId={s.id} date={date} checked />
+                ) : (
+                  <span className="rounded-full bg-pine/10 px-3 py-1 text-xs font-semibold text-pine">
+                    ✓ Done
+                  </span>
+                )
+              ) : controls && s.visible && s.type !== "rest" ? (
+                <span className="inline-flex flex-wrap items-center">
+                  {s.checkable && !s.outcome ? (
+                    <span className="mr-2">
+                      <CheckOffControl
+                        sessionId={s.id}
+                        date={date}
+                        checked={false}
+                      />
+                    </span>
+                  ) : null}
+                  {s.type !== "test" ? (
+                    <SkipControl session={s} date={date} />
+                  ) : null}
+                </span>
               ) : null}
               {s.type === "test" && testDayUrl ? (
                 <a

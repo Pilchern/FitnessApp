@@ -68,6 +68,10 @@ export type ProgramSessionView = {
   outcome: Pick<ProgramSessionOutcome, "outcome" | "reason"> | null;
   /** Done once logged (lifts and rides), else missed/today/planned. */
   completion: SessionCompletion;
+  /** No log of its own (PT HEP, core, mobs, walk-jog...): marked done with a tap. */
+  checkable: boolean;
+  /** Tapped done for this date (or, for walk-jog, a run logged). */
+  checkedOff: boolean;
   /** Done by a lift logged on this later date (a make-up). */
   madeUpOn: string | null;
   /** A ride make-up set for this date with no ride yet: the date. */

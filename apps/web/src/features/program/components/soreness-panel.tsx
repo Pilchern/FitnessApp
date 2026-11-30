@@ -27,8 +27,8 @@ export function SorenessPanel({ date, level, guidance }: SorenessPanelProps) {
 
   if (!editing && level != null) {
     return (
-      <div className="flex items-center justify-between gap-3 rounded-2xl border border-ink/10 bg-sand/40 px-4 py-2">
-        <p className="text-xs text-ink/75">
+      <div className="flex items-center justify-between rounded-2xl border border-ink/10 bg-sand/40 px-4 py-2">
+        <p className="mr-3 text-xs text-ink/75">
           <span className="font-semibold text-ink">Soreness {level}/10. </span>
           {guidance}
         </p>

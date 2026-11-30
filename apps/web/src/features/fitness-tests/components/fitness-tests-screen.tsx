@@ -33,9 +33,9 @@ export async function FitnessTestsScreen() {
           {data.rows.map((r) => (
             <li
               key={r.key}
-              className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
+              className="flex items-center justify-between py-2 text-sm"
             >
-              <div className="min-w-0">
+              <div className="mr-3 min-w-0">
                 <p className="font-medium text-ink">{r.label}</p>
                 <p className="text-xs text-ink/55">
                   {r.target != null
@@ -84,9 +84,9 @@ export async function FitnessTestsScreen() {
             {data.history.map((h, i) => (
               <li
                 key={`${h.date}-${h.label}-${i}`}
-                className="flex justify-between gap-2"
+                className="flex justify-between"
               >
-                <span>
+                <span className="mr-3">
                   {formatShortDate(h.date)} · {h.label}
                 </span>
                 <span className="tabular-nums">{h.value}</span>

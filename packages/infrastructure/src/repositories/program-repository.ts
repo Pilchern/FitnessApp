@@ -15,6 +15,7 @@ import type {
   ProgramRepository,
   SaveKneeCheckInput,
   SaveSorenessInput,
+  SetCheckoffInput,
   ReplaceKneeTestsInput,
   SaveFitnessTestsInput,
   SaveMakeUpInput,
@@ -26,6 +27,7 @@ import type {
 import type {
   FitnessTest,
   KneeTest,
+  ProgramSessionCheckoff,
   ProgramMakeUp,
   ProgramSessionOutcome,
   ProgramWeeklyCheckin,
@@ -229,6 +231,11 @@ const kneeTestRowSchema = z.object({
   rep_index: z.number(),
   source: z.string(),
   notes: z.string().nullable(),
+});
+
+const checkoffRowSchema = z.object({
+  program_session_id: z.string().uuid(),
+  done_date: z.string(),
 });
 
 const makeUpRowSchema = z.object({
@@ -519,6 +526,49 @@ export class SupabaseProgramRepository implements ProgramRepository {
     await this.saveRecoveryColumns(input.userId, input.checkinDate, {
       soreness_level: input.sorenessLevel,
     });
+  }
+
+  async listCheckoffs(
+    userId: string,
+    startDate: string,
+    endDate: string,
+  ): Promise<ProgramSessionCheckoff[]> {
+    const response = await this.client
+      .from("program_session_checkoffs")
+      .select("program_session_id, done_date")
+      .eq("user_id", userId)
+      .gte("done_date", startDate)
+      .lte("done_date", endDate)
+      .is("deleted_at", null);
+    throwOnError(response.error, "List session check-offs");
+    return checkoffRowSchema
+      .array()
+      .parse(response.data ?? [])
+      .map((row) => ({
+        programSessionId: row.program_session_id,
+        date: row.done_date,
+      }));
+  }
+
+  async setCheckoff(input: SetCheckoffInput) {
+    // Clear any live check first, so a double tap never trips the unique index.
+    const gone = await this.client
+      .from("program_session_checkoffs")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("user_id", input.userId)
+      .eq("program_session_id", input.programSessionId)
+      .eq("done_date", input.date)
+      .is("deleted_at", null);
+    throwOnError(gone.error, "Clear session check-off");
+    if (!input.done) return;
+    const response = await this.client
+      .from("program_session_checkoffs")
+      .insert({
+        user_id: input.userId,
+        program_session_id: input.programSessionId,
+        done_date: input.date,
+      });
+    throwOnError(response.error, "Save session check-off");
   }
 
   /** Writes only `columns` on the day's recovery row, starting a manual row when missing. */

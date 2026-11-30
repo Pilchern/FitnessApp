@@ -131,6 +131,9 @@ export function ProgramWeekView({
                         </span>
                       ) : null}
                     </span>
+                    {s.visible && !c && s.checkable && s.checkedOff ? (
+                      <span className="shrink-0 text-xs text-pine">✓ Done</span>
+                    ) : null}
                     {s.visible && c ? (
                       <span className={`shrink-0 text-xs ${c.tone}`}>
                         {s.makeUp || s.rideMakeUpPending ? (

@@ -52,6 +52,7 @@ import {
   isStrengthTemplateDefinition,
   type FitnessTest,
   type KneeReadinessStatus,
+  type ProgramSessionCheckoff,
   type ProgramMakeUp,
   type ProgramSessionOutcome,
   type StrengthSession,
@@ -112,6 +113,19 @@ function headerFor(program: TrainingProgram, date: string): ProgramHeader {
   };
 }
 
+/**
+ * Sessions with no log of their own: marked done with a tap. Lifts are
+ * logged in the logger and rides logged or synced; rest days need nothing.
+ */
+const CHECKABLE_TYPES = new Set<string>([
+  "accessory",
+  "walk_jog",
+  "walk",
+  "run",
+  "golf",
+  "test",
+]);
+
 function sessionViews(
   plan: DayPlan,
   ctx: Pick<
@@ -127,6 +141,8 @@ function sessionViews(
     | "makeUps"
     | "rides"
     | "restingHr"
+    | "checkoffs"
+    | "runs"
   >,
 ): ProgramSessionView[] {
   const { templates, outcomes, settings } = ctx;
@@ -176,6 +192,15 @@ function sessionViews(
         sessionId: s.session.id,
         linkedLifts: ctx.linkedLifts,
       }),
+      checkable: CHECKABLE_TYPES.has(s.session.sessionType),
+      checkedOff:
+        ctx.checkoffs.some(
+          (c) => c.programSessionId === s.session.id && c.date === plan.date,
+        ) ||
+        // A logged run counts for the day's walk-jog.
+        ((s.session.sessionType === "walk_jog" ||
+          s.session.sessionType === "run") &&
+          ctx.runs.some((r) => r.date === plan.date)),
       madeUpOn: madeUpOn(ctx, s.session, plan.date),
       rideMakeUpPending: rideMakeUpPending(ctx, s.session, plan.date),
       makeUp: null,
@@ -301,6 +326,8 @@ export type ProgramContext = {
   fitnessTests: FitnessTest[];
   /** Today's morning soreness tap (0-10), null until tapped. */
   sorenessToday: number | null;
+  /** Sessions marked done with a tap (PT HEP, core, mobs...). */
+  checkoffs: ProgramSessionCheckoff[];
 };
 
 /** Everything the program screens share; null without an active program. */
@@ -331,6 +358,7 @@ export async function loadProgramContext(
     kneeTests,
     makeUps,
     fitnessTests,
+    checkoffs,
   ] = await Promise.all([
     programService.listSettings(user.id),
     programService.listKneeChecks(
@@ -372,6 +400,12 @@ export async function loadProgramContext(
       user.id,
       fitnessTestLookbackStart(today),
       today,
+    ),
+    // The program week holding today starts at most 6 days back.
+    programService.listCheckoffs(
+      user.id,
+      addDays(outcomeStart < today ? outcomeStart : today, -7),
+      addDays(today, 7),
     ),
   ]);
   // Same rule as the dashboard plan: a completed ride, not a planned row or
@@ -420,6 +454,7 @@ export async function loadProgramContext(
     liftIdByDate,
     rides,
     fitnessTests,
+    checkoffs,
     sorenessToday:
       recovery.find((r) => r.checkinDate === today)?.sorenessLevel ?? null,
     restingHr: recovery.map((r) => ({
