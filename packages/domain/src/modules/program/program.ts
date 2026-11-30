@@ -247,6 +247,12 @@ export type FitnessTest = {
   notes: string | null;
 };
 
+/** A session with no log of its own (PT HEP, core, mobs...) marked done on a date. */
+export type ProgramSessionCheckoff = {
+  programSessionId: EntityId;
+  date: IsoDate;
+};
+
 /**
  * A missed session done on a later day. Used for rides: the ride logged or
  * synced on `madeUpOn` counts for `scheduledDate` instead.

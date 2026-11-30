@@ -3,6 +3,7 @@ import type {
   KneeCheck,
   FitnessTest,
   KneeTest,
+  ProgramSessionCheckoff,
   ProgramMakeUp,
   ProgramSessionOutcome,
   ProgramWeeklyCheckin,
@@ -40,6 +41,16 @@ export const saveSorenessSchema = z.object({
 });
 
 export type SaveSorenessInput = z.infer<typeof saveSorenessSchema>;
+
+/** Mark a session done on a date, or take the check back. */
+export const setCheckoffSchema = z.object({
+  userId: uuidSchema,
+  programSessionId: uuidSchema,
+  date: isoDateSchema,
+  done: z.boolean(),
+});
+
+export type SetCheckoffInput = z.infer<typeof setCheckoffSchema>;
 
 export type DatedKneeCheck = KneeCheck & { date: IsoDate };
 
@@ -213,6 +224,14 @@ export interface ProgramRepository {
   saveKneeCheck(input: SaveKneeCheckInput): Promise<void>;
   /** Saves soreness into the day's recovery row, creating it when missing. */
   saveSoreness(input: SaveSorenessInput): Promise<void>;
+  /** Live check-offs whose date is in the range. */
+  listCheckoffs(
+    userId: UserId,
+    startDate: IsoDate,
+    endDate: IsoDate,
+  ): Promise<ProgramSessionCheckoff[]>;
+  /** One live check-off per session and date; done = false takes it back. */
+  setCheckoff(input: SetCheckoffInput): Promise<void>;
   listOutcomes(
     userId: UserId,
     startDate: IsoDate,
@@ -275,6 +294,14 @@ export class ProgramService {
 
   async saveSoreness(input: unknown) {
     return this.repository.saveSoreness(saveSorenessSchema.parse(input));
+  }
+
+  async listCheckoffs(userId: UserId, startDate: IsoDate, endDate: IsoDate) {
+    return this.repository.listCheckoffs(userId, startDate, endDate);
+  }
+
+  async setCheckoff(input: unknown) {
+    return this.repository.setCheckoff(setCheckoffSchema.parse(input));
   }
 
   async listOutcomes(userId: UserId, startDate: IsoDate, endDate: IsoDate) {

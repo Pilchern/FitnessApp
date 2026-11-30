@@ -241,7 +241,8 @@ function defRow(tests: FitnessTest[], def: FitnessTestDef): FitnessTestRow {
     target: def.target,
     floor: def.floor,
     tone: toneFor(value, def.floor, def.target),
-    testDate: dates.at(-1) ?? null,
+    // Not .at(-1): Safari 12 (the gym iPad) has no Array.prototype.at.
+    testDate: dates.length > 0 ? (dates[dates.length - 1] as IsoDate) : null,
     pctOfTarget:
       value != null && def.target != null && def.target > 0
         ? value / def.target

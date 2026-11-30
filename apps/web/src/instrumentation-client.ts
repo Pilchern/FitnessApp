@@ -68,4 +68,28 @@ if (
   );
 }
 
+/*
+ * Array.prototype.at / String.prototype.at are Safari 15.4+. Next's own
+ * client code reads redirect digests with `.at(-2)` (a server action that
+ * redirects, e.g. saving a ride), which throws a TypeError on Safari 12.
+ */
+for (const proto of [Array.prototype, String.prototype] as unknown as {
+  at?: unknown;
+  length: number;
+}[]) {
+  if (typeof proto.at !== "function") {
+    Object.defineProperty(proto, "at", {
+      configurable: true,
+      writable: true,
+      value: function at(this: { length: number }, index: number) {
+        const n = Math.trunc(index) || 0;
+        const i = n < 0 ? this.length + n : n;
+        return i < 0 || i >= this.length
+          ? undefined
+          : (this as unknown as Record<number, unknown>)[i];
+      },
+    });
+  }
+}
+
 export {};

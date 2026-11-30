@@ -72,6 +72,33 @@ export async function logSorenessAction(
   }
 }
 
+const checkoffSchema = z.object({
+  programSessionId: z.string().uuid(),
+  date: isoDate,
+  done: z.enum(["yes", "no"]).transform((v) => v === "yes"),
+});
+
+/** Mark a session with no log of its own (PT HEP, core, mobs...) done, or undo. */
+export async function setSessionCheckoffAction(
+  _previous: ProgramActionState,
+  formData: FormData,
+): Promise<ProgramActionState> {
+  try {
+    const user = await requireCurrentUser();
+    const parsed = checkoffSchema.parse({
+      programSessionId: formData.get("programSessionId"),
+      date: formData.get("date"),
+      done: formData.get("done"),
+    });
+    const { programService } = await createCoreServices();
+    await programService.setCheckoff({ userId: user.id, ...parsed });
+    revalidateProgramViews();
+    return { saved: true };
+  } catch (error) {
+    return parseActionError(error);
+  }
+}
+
 const gateSchema = z.object({
   gateKey: z.string().regex(/^[a-z0-9_]{1,40}$/),
   clearedOn: z
