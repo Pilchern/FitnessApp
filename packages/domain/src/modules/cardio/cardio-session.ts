@@ -41,6 +41,13 @@ export type CardioSession = {
   resistanceMax: number | null;
   intervalStructure: string | null;
   rpe: number | null;
+  /** Heart rate 1 and 2 min after the hard effort (bike test, HR recovery). */
+  hrPlus1Min?: number | null;
+  hrPlus2Min?: number | null;
+  /** Monthly nasal-only ride: held nasal the whole ride (pass) or not. */
+  nasalOnly?: boolean | null;
+  /** Minutes held nasal-only. */
+  nasalMinutes?: number | null;
   distanceMeters: number | null;
   notes: string | null;
   sportType: string | null;

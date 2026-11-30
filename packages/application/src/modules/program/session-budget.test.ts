@@ -194,6 +194,31 @@ describe("superset rest logic", () => {
     });
   });
 
+  it("a 180 s rest floor: straight sets rest 180, pairs count the partner's work", () => {
+    const heavy = item({
+      name: "Bench",
+      category: "main",
+      restSecondsMin: 180,
+    });
+    expect(
+      restAfterSet({ item: heavy, side: null, group: [heavy] }).seconds,
+    ).toBe(180);
+    const [h1, h2] = pair(
+      "B",
+      { name: "Bench", category: "main", restSecondsMin: 180 },
+      { name: "Leg Extension" },
+    ) as [BudgetItem, BudgetItem];
+    // 180 floor - 40 s of partner work = 140 s after the round.
+    expect(
+      restAfterSet({ item: h2, side: null, group: [h1, h2] }).seconds,
+    ).toBe(140);
+    // No floor: the 90 s pair rest stays.
+    expect(
+      restAfterSet({ item: a2, side: null, group: [a1, a2] }).seconds,
+    ).toBe(90);
+    expect(workingSeconds([h1, h2])).toBe(3 * (40 + 40 + 140));
+  });
+
   it("per-leg: left goes straight to right, rest after the right", () => {
     const leg = item({
       name: "Step-Up",

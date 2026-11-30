@@ -31,6 +31,10 @@ function buildCardioPayload(userId: string, formData: FormData) {
     resistanceMax: formData.get("resistanceMax"),
     intervalStructure: formData.get("intervalStructure"),
     rpe: formData.get("rpe"),
+    hrPlus1Min: formData.get("hrPlus1Min"),
+    hrPlus2Min: formData.get("hrPlus2Min"),
+    nasalOnly: formData.get("nasalOnly") ?? undefined,
+    nasalMinutes: formData.get("nasalMinutes"),
     notes: formData.get("notes"),
   });
 
@@ -69,6 +73,10 @@ function buildCardioPayload(userId: string, formData: FormData) {
     resistanceMax: parsed.resistanceMax,
     intervalStructure: parsed.intervalStructure || null,
     rpe: parsed.rpe,
+    hrPlus1Min: parsed.hrPlus1Min,
+    hrPlus2Min: parsed.hrPlus2Min,
+    nasalOnly: parsed.nasalOnly,
+    nasalMinutes: parsed.nasalMinutes,
     notes: parsed.notes || null,
   };
 }

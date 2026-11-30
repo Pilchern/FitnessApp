@@ -185,6 +185,13 @@ export function ProgramWeekView({
         <span>Knee tests</span>
         <span aria-hidden="true">→</span>
       </Link>
+      <Link
+        href="/program/tests"
+        className="flex items-center justify-between border-t border-ink/10 pt-3 text-sm text-ink/70 hover:text-pine"
+      >
+        <span>Fitness tests</span>
+        <span aria-hidden="true">→</span>
+      </Link>
     </section>
   );
 }

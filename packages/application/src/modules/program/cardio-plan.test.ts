@@ -153,7 +153,7 @@ describe("cardio plan in the day plan", () => {
       finisher: null,
     });
     expect(ride(program, "2026-11-28")?.minutesMax).toBe(65);
-    expect(ride(program, "2026-12-01")?.structure).toContain("4 x 4 min");
+    expect(ride(program, "2026-12-08")?.structure).toContain("4 x 4 min");
     expect(ride(program, "2026-12-19")?.minutesMax).toBe(80);
   });
 
@@ -162,6 +162,43 @@ describe("cardio plan in the day plan", () => {
     expect(ride(program, "2026-12-10", cleared)?.finisher).toBeNull();
     expect(ride(program, "2026-12-17", cleared)?.finisher).toContain("all-out");
     expect(ride(program, "2026-12-17")?.finisher).toBeNull();
+  });
+
+  it("turns the first 4x4 ride of the month into the 10-min bike test", () => {
+    const planned = buildDayPlan(program, "2026-12-01", null, settings)
+      .sessions[0];
+    expect(planned.name).toBe("10-min max-distance test");
+    expect(planned.ride).toMatchObject({
+      kind: "vo2_intervals",
+      monthly: "bike_test",
+      minutesMax: 30,
+      target: null,
+    });
+    expect(planned.ride?.structure).toContain("HR at +1 and +2 min");
+    expect(ride(program, "2026-12-08")?.monthly).toBeNull();
+    // Not on a hold day: the regular 4x4 runs.
+    expect(
+      buildDayPlan(program, "2026-12-01", "hold", settings).sessions[0].ride
+        ?.monthly,
+    ).toBeNull();
+  });
+
+  it("flags the first long ride of the month nasal-only", () => {
+    expect(ride(program, "2026-12-05")).toMatchObject({
+      kind: "zone2_long",
+      monthly: "nasal_only",
+    });
+    expect(ride(program, "2026-12-05")?.note).toContain("Nasal-only");
+    expect(ride(program, "2026-12-12")?.monthly).toBeNull();
+  });
+
+  it("ends every ride with the nasal cool-down and the hydration cue", () => {
+    for (const date of ["2026-12-08", "2026-12-10", "2026-12-12"]) {
+      expect(ride(program, date)).toMatchObject({
+        cooldown: "Cool-down: 3 min easy, nasal breathing only.",
+        hydration: "Drink ~6 oz every 15-20 min.",
+      });
+    }
   });
 
   it("keeps the minutes when a knee day off turns intervals into Zone 2", () => {
@@ -186,7 +223,9 @@ describe("planned VO2 intervals for synced rides", () => {
   it("gives the week's work minutes on a VO2 day only", () => {
     expect(minutesOn("2026-11-17")).toBeNull();
     expect(minutesOn("2026-11-19")).toBe(3);
-    expect(minutesOn("2026-12-01")).toBe(4);
+    expect(minutesOn("2026-12-08")).toBe(4);
+    // First Tuesday of the month is the bike test, not intervals.
+    expect(minutesOn("2026-12-01")).toBeNull();
   });
 
   it("drops the VO2 day on a knee day off or before the gate clears", () => {

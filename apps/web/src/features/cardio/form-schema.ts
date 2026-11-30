@@ -45,6 +45,23 @@ export const cardioSessionFormSchema = z.object({
   resistanceMax: parseOptionalNumber(z.number().min(0), "Resistance max"),
   intervalStructure: optionalString,
   rpe: parseOptionalNumber(z.number().min(1).max(10), "RPE"),
+  hrPlus1Min: parseOptionalNumber(
+    z.number().int().min(30).max(230),
+    "HR at +1 min",
+  ),
+  hrPlus2Min: parseOptionalNumber(
+    z.number().int().min(30).max(230),
+    "HR at +2 min",
+  ),
+  // "" = not a nasal-only ride; "pass" / "fail" otherwise.
+  nasalOnly: z
+    .enum(["", "pass", "fail"])
+    .optional()
+    .transform((v) => (v === "pass" ? true : v === "fail" ? false : null)),
+  nasalMinutes: parseOptionalNumber(
+    z.number().int().min(0).max(600),
+    "Nasal minutes",
+  ),
   notes: optionalString,
 });
 

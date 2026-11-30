@@ -46,6 +46,32 @@ export async function logKneeCheckAction(
   }
 }
 
+const sorenessSchema = z.object({
+  checkinDate: isoDate,
+  sorenessLevel: z.coerce.number().int().min(0).max(10),
+});
+
+/** Morning soreness tap (0-10), saved into the day's recovery row. */
+export async function logSorenessAction(
+  _previous: ProgramActionState,
+  formData: FormData,
+): Promise<ProgramActionState> {
+  try {
+    const user = await requireCurrentUser();
+    const parsed = sorenessSchema.parse({
+      checkinDate: formData.get("checkinDate"),
+      sorenessLevel: formData.get("sorenessLevel"),
+    });
+    const { programService } = await createCoreServices();
+    await programService.saveSoreness({ userId: user.id, ...parsed });
+    revalidateProgramViews();
+    revalidatePath("/recovery");
+    return { saved: true };
+  } catch (error) {
+    return parseActionError(error);
+  }
+}
+
 const gateSchema = z.object({
   gateKey: z.string().regex(/^[a-z0-9_]{1,40}$/),
   clearedOn: z

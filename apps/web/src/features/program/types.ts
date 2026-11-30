@@ -132,6 +132,12 @@ export type ProgramToday = {
   }[];
   /** The program week holding today, Monday to Sunday. */
   week: ProgramWeekDay[];
+  /** Morning soreness tap and what it means for today's lift. */
+  soreness: { level: number | null; guidance: string | null };
+  /** Fitness test battery week: today's step (null on the rest days). */
+  testWeek: { label: string | null } | null;
+  /** First week of the month: retest the area furthest from its target. */
+  retest: { label: string; pctOfTarget: number } | null;
 };
 
 export type ProgramWeekDay = {

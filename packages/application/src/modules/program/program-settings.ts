@@ -121,13 +121,15 @@ export type ProgramSettings = {
   vo2IntervalMinutesByWeek: string;
   /** Saturday long Zone 2 minutes by cardio week; the last value holds. */
   longRideMinutesByWeek: string;
-  /** 1 = Thursday sprint finisher on, from `sprintFinisherFromWeek`. */
+  /** 1 = Zone 2 ride sprints on, from `sprintFinisherFromWeek`. */
   sprintFinisherCleared: number;
   sprintFinisherFromWeek: number;
   /** "HH:MM" local time of the Saturday long ride. */
   calendarLongRideTime: string;
   /** Cardio fallback rules, one per line, shown on the program week. */
   cardioRules: string;
+  /** Mondays of the fitness test battery weeks, "2026-12-21, 2027-06-21". */
+  fitnessTestWeeks: string;
 };
 
 export const DEFAULT_GAIT_DRILL =
@@ -247,6 +249,7 @@ export const DEFAULT_PROGRAM_SETTINGS: ProgramSettings = {
   sprintFinisherFromWeek: 5,
   calendarLongRideTime: "07:00",
   cardioRules: "",
+  fitnessTestWeeks: "2026-12-21",
 };
 
 /**
@@ -288,6 +291,7 @@ const TEXT_KEYS = new Set<keyof ProgramSettings>([
   "longRideMinutesByWeek",
   "calendarLongRideTime",
   "cardioRules",
+  "fitnessTestWeeks",
 ]);
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;

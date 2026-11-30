@@ -25,6 +25,14 @@ import {
   isSettingGate,
   nextBlockStart,
   estimatePlannedSession,
+  evaluateFitnessTests,
+  fitnessTestLookbackStart,
+  isMonthlyRetestWindow,
+  parseTestWeeks,
+  sorenessGuidance,
+  testWeekStep,
+  weakestTest,
+  withPushupTarget,
   supersetLabel,
   sessionsForBlock,
   sleepAverageHours,
@@ -42,6 +50,7 @@ import {
 } from "@fitness-app/application";
 import {
   isStrengthTemplateDefinition,
+  type FitnessTest,
   type KneeReadinessStatus,
   type ProgramMakeUp,
   type ProgramSessionOutcome,
@@ -288,6 +297,10 @@ export type ProgramContext = {
   linkedLifts: LinkedLift[];
   /** Latest unlinked strength session per day, for "View". */
   liftIdByDate: Map<string, string>;
+  /** Fitness tests (grip, push-ups, ...) for the retest reminder. */
+  fitnessTests: FitnessTest[];
+  /** Today's morning soreness tap (0-10), null until tapped. */
+  sorenessToday: number | null;
 };
 
 /** Everything the program screens share; null without an active program. */
@@ -317,6 +330,7 @@ export async function loadProgramContext(
     lifts,
     kneeTests,
     makeUps,
+    fitnessTests,
   ] = await Promise.all([
     programService.listSettings(user.id),
     programService.listKneeChecks(
@@ -354,6 +368,11 @@ export async function loadProgramContext(
       today,
     ),
     programService.listMakeUps(user.id, addDays(today, -13), today),
+    programService.listFitnessTests(
+      user.id,
+      fitnessTestLookbackStart(today),
+      today,
+    ),
   ]);
   // Same rule as the dashboard plan: a completed ride, not a planned row or
   // an "other" activity.
@@ -368,8 +387,9 @@ export async function loadProgramContext(
   const logged = lifts
     .filter((l) => l.sets.length > 0)
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  // Core push-ups: today's target from the latest push-up test.
   const { program, settings, statusOn } = resolveProgram(
-    loaded,
+    withPushupTarget(loaded, fitnessTests, today),
     settingRows,
     checks,
   );
@@ -399,6 +419,9 @@ export async function loadProgramContext(
     rideDates: applyRideMakeUps(rawRideDates, makeUps),
     liftIdByDate,
     rides,
+    fitnessTests,
+    sorenessToday:
+      recovery.find((r) => r.checkinDate === today)?.sorenessLevel ?? null,
     restingHr: recovery.map((r) => ({
       checkinDate: r.checkinDate,
       restingHeartRate: r.restingHeartRate,
@@ -470,7 +493,36 @@ function buildToday(ctx: ProgramContext): {
         ctx.liftIdByDate.get(today) ??
         null,
       week,
+      soreness: {
+        level: ctx.sorenessToday,
+        guidance: sorenessGuidance(ctx.sorenessToday),
+      },
+      ...fitnessTestCallouts(ctx),
     },
+  };
+}
+
+/** Test-week battery step for today, else (days 1-7) the weakest area to retest. */
+function fitnessTestCallouts(
+  ctx: ProgramContext,
+): Pick<ProgramToday, "testWeek" | "retest"> {
+  const weeks = parseTestWeeks(ctx.settings.fitnessTestWeeks);
+  const step = testWeekStep(weeks, ctx.today);
+  if (step) return { testWeek: { label: step.label }, retest: null };
+  if (!isMonthlyRetestWindow(weeks, ctx.today)) {
+    return { testWeek: null, retest: null };
+  }
+  const weakest = weakestTest(
+    evaluateFitnessTests({ tests: ctx.fitnessTests, scan: null }),
+  );
+  return {
+    testWeek: null,
+    retest: weakest
+      ? {
+          label: weakest.label,
+          pctOfTarget: Math.round((weakest.pctOfTarget ?? 0) * 100),
+        }
+      : null,
   };
 }
 

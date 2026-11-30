@@ -56,6 +56,8 @@ export type LoggerPlanExercise = {
   /** Superset letter and position ("A", 1); null = straight sets. */
   supersetGroup?: string | null;
   supersetOrder?: number | null;
+  /** Floor on rest between sets (s); null = the Settings rest. */
+  restSecondsMin?: number | null;
   category?: ProgramExerciseCategory | null;
   /**
    * Program rows: the exercise's own name and its substitute's, so a set
@@ -236,6 +238,7 @@ function programRow(
     program: true as const,
     supersetGroup: p.exercise.supersetGroup ?? null,
     supersetOrder: p.exercise.supersetOrder ?? null,
+    restSecondsMin: p.exercise.restSecondsMin ?? null,
     category: p.exercise.category ?? null,
     aliases: [p.exercise.name, p.exercise.substituteName].filter(
       (n): n is string => n != null,
@@ -414,6 +417,7 @@ export function restMetaFromPlan(exercises: LoggerPlanExercise[]): RestMeta {
           supersetGroup: ex.supersetGroup ?? null,
           supersetOrder: ex.supersetOrder ?? null,
           rirTarget: ex.targetRir,
+          restSecondsMin: ex.restSecondsMin ?? null,
         },
       ]),
   );

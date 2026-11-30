@@ -14,7 +14,9 @@ import type {
   DatedKneeCheck,
   ProgramRepository,
   SaveKneeCheckInput,
+  SaveSorenessInput,
   ReplaceKneeTestsInput,
+  SaveFitnessTestsInput,
   SaveMakeUpInput,
   SaveOutcomeInput,
   SaveWeeklyCheckinInput,
@@ -22,6 +24,7 @@ import type {
   UpdateSettingInput,
 } from "@fitness-app/application";
 import type {
+  FitnessTest,
   KneeTest,
   ProgramMakeUp,
   ProgramSessionOutcome,
@@ -174,6 +177,8 @@ const exerciseRowSchema = z.object({
   superset_order: num.optional().default(null),
   // Optional so rows read before the v2.10 migration still parse.
   left_extra_sets: num.optional().default(null),
+  // Optional so rows read before the v2.22 migration still parse.
+  rest_seconds_min: num.optional().default(null),
   notes: z.string().nullable(),
 });
 
@@ -294,6 +299,7 @@ function mapExercise(row: z.infer<typeof exerciseRowSchema>): ProgramExercise {
     substituteRepsMax: row.substitute_reps_max,
     supersetGroup: row.superset_group,
     supersetOrder: row.superset_order,
+    restSecondsMin: row.rest_seconds_min ?? null,
     notes: row.notes,
   };
 }
@@ -502,11 +508,26 @@ export class SupabaseProgramRepository implements ProgramRepository {
   }
 
   async saveKneeCheck(input: SaveKneeCheckInput) {
-    const columns = {
+    await this.saveRecoveryColumns(input.userId, input.checkinDate, {
       knee_swelling: input.swelling,
       knee_graft_pain: input.graftPain,
       knee_extension_full: input.extensionFull,
-    };
+    });
+  }
+
+  async saveSoreness(input: SaveSorenessInput) {
+    await this.saveRecoveryColumns(input.userId, input.checkinDate, {
+      soreness_level: input.sorenessLevel,
+    });
+  }
+
+  /** Writes only `columns` on the day's recovery row, starting a manual row when missing. */
+  private async saveRecoveryColumns(
+    userId: string,
+    checkinDate: string,
+    columns: Record<string, string | number | boolean>,
+  ) {
+    const input = { userId, checkinDate };
     const existing = await this.client
       .from("recovery_checkins")
       .select("id")
@@ -514,16 +535,16 @@ export class SupabaseProgramRepository implements ProgramRepository {
       .eq("checkin_date", input.checkinDate)
       .is("deleted_at", null)
       .maybeSingle();
-    throwOnError(existing.error, "Find recovery row for knee check");
+    throwOnError(existing.error, "Find recovery row");
 
     if (existing.data) {
-      // Only the three knee columns: synced sleep and vitals stay as they are.
+      // Only these columns: synced sleep and vitals stay as they are.
       const response = await this.client
         .from("recovery_checkins")
         .update(columns)
         .eq("id", (existing.data as { id: string }).id)
         .eq("user_id", input.userId);
-      throwOnError(response.error, "Save knee check");
+      throwOnError(response.error, "Save morning check");
       return;
     }
 
@@ -537,7 +558,7 @@ export class SupabaseProgramRepository implements ProgramRepository {
       source_provider: null,
       ...columns,
     });
-    throwOnError(response.error, "Save knee check");
+    throwOnError(response.error, "Save morning check");
   }
 
   async listOutcomes(
@@ -711,6 +732,66 @@ export class SupabaseProgramRepository implements ProgramRepository {
    * deleted). Not atomic: a failed upsert leaves those rows soft-deleted,
    * which a re-save restores.
    */
+  async listFitnessTests(
+    userId: string,
+    startDate: string,
+    endDate: string,
+  ): Promise<FitnessTest[]> {
+    const response = await this.client
+      .from("fitness_tests")
+      .select("test_date, test_type, side, value, unit, rep_index, notes")
+      .eq("user_id", userId)
+      .gte("test_date", startDate)
+      .lte("test_date", endDate)
+      .is("deleted_at", null)
+      .order("test_date", { ascending: true })
+      .limit(5000);
+    throwOnError(response.error, "List fitness tests");
+    return kneeTestRowSchema
+      .omit({ source: true })
+      .array()
+      .parse(response.data ?? [])
+      .map((row) => ({
+        testDate: row.test_date,
+        testType: row.test_type,
+        side: row.side,
+        value: row.value,
+        unit: row.unit,
+        repIndex: row.rep_index,
+        notes: row.notes,
+      }));
+  }
+
+  /**
+   * Soft-deletes the entry's test types on that date, then inserts the new
+   * rows (the live-row unique index is partial, so no upsert).
+   */
+  async saveFitnessTests(input: SaveFitnessTestsInput) {
+    const gone = await this.client
+      .from("fitness_tests")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("user_id", input.userId)
+      .eq("test_date", input.testDate)
+      .in("test_type", input.replaceTypes)
+      .is("deleted_at", null);
+    throwOnError(gone.error, "Replace fitness tests");
+    if (input.rows.length === 0) return;
+    const response = await this.client.from("fitness_tests").insert(
+      input.rows.map((r) => ({
+        user_id: input.userId,
+        source: "manual",
+        test_date: r.testDate,
+        test_type: r.testType,
+        side: r.side,
+        value: r.value,
+        unit: r.unit,
+        rep_index: r.repIndex,
+        notes: r.notes,
+      })),
+    );
+    throwOnError(response.error, "Save fitness tests");
+  }
+
   async replaceKneeTests(input: ReplaceKneeTestsInput) {
     if (input.replaceTypes.length > 0) {
       const gone = await this.client

@@ -1,6 +1,7 @@
 import type {
   IsoDate,
   KneeCheck,
+  FitnessTest,
   KneeTest,
   ProgramMakeUp,
   ProgramSessionOutcome,
@@ -30,6 +31,15 @@ export const saveKneeCheckSchema = z.object({
 });
 
 export type SaveKneeCheckInput = z.infer<typeof saveKneeCheckSchema>;
+
+/** Morning soreness tap (muscles other than the knee), 0-10. */
+export const saveSorenessSchema = z.object({
+  userId: uuidSchema,
+  checkinDate: isoDateSchema,
+  sorenessLevel: z.number().int().min(0).max(10),
+});
+
+export type SaveSorenessInput = z.infer<typeof saveSorenessSchema>;
 
 export type DatedKneeCheck = KneeCheck & { date: IsoDate };
 
@@ -155,6 +165,32 @@ export const replaceKneeTestsSchema = z
 
 export type ReplaceKneeTestsInput = z.infer<typeof replaceKneeTestsSchema>;
 
+/**
+ * One fitness test entry (a day's grip, planks, bike test...): the rows to
+ * write and the test types they replace on that date. Same rules as knee
+ * test entries; a separate table, so knee tests are never touched.
+ */
+export const saveFitnessTestsSchema = z
+  .object({
+    userId: uuidSchema,
+    testDate: isoDateSchema,
+    replaceTypes: z
+      .array(z.string().regex(/^[a-z0-9_]{1,40}$/))
+      .min(1)
+      .max(40),
+    rows: z.array(kneeTestRowInputSchema).max(60),
+  })
+  .refine((v) => v.rows.every((r) => r.testDate === v.testDate), {
+    message: "Every row must be on the entry date.",
+    path: ["rows"],
+  })
+  .refine((v) => v.rows.every((r) => v.replaceTypes.includes(r.testType)), {
+    message: "Every row's test type must be in replaceTypes.",
+    path: ["rows"],
+  });
+
+export type SaveFitnessTestsInput = z.infer<typeof saveFitnessTestsSchema>;
+
 export const cancelMakeUpSchema = z.object({
   userId: uuidSchema,
   programSessionId: uuidSchema,
@@ -175,6 +211,8 @@ export interface ProgramRepository {
   ): Promise<DatedKneeCheck[]>;
   /** Saves into the day's recovery row, creating it when missing. */
   saveKneeCheck(input: SaveKneeCheckInput): Promise<void>;
+  /** Saves soreness into the day's recovery row, creating it when missing. */
+  saveSoreness(input: SaveSorenessInput): Promise<void>;
   listOutcomes(
     userId: UserId,
     startDate: IsoDate,
@@ -198,6 +236,13 @@ export interface ProgramRepository {
     endDate: IsoDate,
   ): Promise<KneeTest[]>;
   replaceKneeTests(input: ReplaceKneeTestsInput): Promise<void>;
+  /** Live fitness_tests rows between two dates, oldest first. */
+  listFitnessTests(
+    userId: UserId,
+    startDate: IsoDate,
+    endDate: IsoDate,
+  ): Promise<FitnessTest[]>;
+  saveFitnessTests(input: SaveFitnessTestsInput): Promise<void>;
   /** Live make-ups whose scheduled date is in the range. */
   listMakeUps(
     userId: UserId,
@@ -226,6 +271,10 @@ export class ProgramService {
 
   async saveKneeCheck(input: unknown) {
     return this.repository.saveKneeCheck(saveKneeCheckSchema.parse(input));
+  }
+
+  async saveSoreness(input: unknown) {
+    return this.repository.saveSoreness(saveSorenessSchema.parse(input));
   }
 
   async listOutcomes(userId: UserId, startDate: IsoDate, endDate: IsoDate) {
@@ -286,5 +335,15 @@ export class ProgramService {
 
   async cancelMakeUp(input: unknown) {
     return this.repository.cancelMakeUp(cancelMakeUpSchema.parse(input));
+  }
+
+  async listFitnessTests(userId: UserId, startDate: IsoDate, endDate: IsoDate) {
+    return this.repository.listFitnessTests(userId, startDate, endDate);
+  }
+
+  async saveFitnessTests(input: unknown) {
+    return this.repository.saveFitnessTests(
+      saveFitnessTestsSchema.parse(input),
+    );
   }
 }

@@ -88,6 +88,10 @@ export function toCardioFormValues(
       resistanceMax: "",
       intervalStructure: "",
       rpe: "",
+      hrPlus1Min: "",
+      hrPlus2Min: "",
+      nasalOnly: "",
+      nasalMinutes: "",
       notes: "",
     };
   }
@@ -114,6 +118,11 @@ export function toCardioFormValues(
     resistanceMax: numberToInput(session.resistanceMax),
     intervalStructure: session.intervalStructure ?? "",
     rpe: numberToInput(session.rpe),
+    hrPlus1Min: numberToInput(session.hrPlus1Min ?? null),
+    hrPlus2Min: numberToInput(session.hrPlus2Min ?? null),
+    nasalOnly:
+      session.nasalOnly == null ? "" : session.nasalOnly ? "pass" : "fail",
+    nasalMinutes: numberToInput(session.nasalMinutes ?? null),
     notes: session.notes ?? "",
   };
 }

@@ -95,6 +95,8 @@ export type ProgramExercise = {
   supersetGroup: string | null;
   /** Position inside the superset (1, 2). */
   supersetOrder: number | null;
+  /** Floor on rest between sets (s); null = the Settings rest. */
+  restSecondsMin?: number | null;
   notes: string | null;
 };
 
@@ -227,6 +229,21 @@ export type KneeTest = {
   unit: string;
   repIndex: number;
   source: string;
+  notes: string | null;
+};
+
+/**
+ * One general fitness test value (fitness_tests): grip, dead hang, push-ups,
+ * planks, the bike test, nasal steady state, the movement screen. Same shape
+ * as KneeTest; side L/R only for sided tests (grip, side plank).
+ */
+export type FitnessTest = {
+  testDate: IsoDate;
+  testType: string;
+  side: "L" | "R" | null;
+  value: number;
+  unit: string;
+  repIndex: number;
   notes: string | null;
 };
 

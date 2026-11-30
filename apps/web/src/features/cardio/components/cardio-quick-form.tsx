@@ -478,6 +478,91 @@ export function CardioQuickForm({
           </label>
 
           <label className="grid gap-2 text-sm font-medium text-ink">
+            HR at +1 min
+            <input
+              className={fieldClassName()}
+              name="hrPlus1Min"
+              inputMode="numeric"
+              placeholder="Bike test"
+              value={values.hrPlus1Min}
+              onChange={(event) =>
+                setValues((current) => ({
+                  ...current,
+                  hrPlus1Min: event.target.value,
+                }))
+              }
+            />
+            {state.fieldErrors?.hrPlus1Min ? (
+              <p className="text-xs text-ember">
+                {state.fieldErrors.hrPlus1Min}
+              </p>
+            ) : null}
+          </label>
+
+          <label className="grid gap-2 text-sm font-medium text-ink">
+            HR at +2 min
+            <input
+              className={fieldClassName()}
+              name="hrPlus2Min"
+              inputMode="numeric"
+              placeholder="Bike test"
+              value={values.hrPlus2Min}
+              onChange={(event) =>
+                setValues((current) => ({
+                  ...current,
+                  hrPlus2Min: event.target.value,
+                }))
+              }
+            />
+            {state.fieldErrors?.hrPlus2Min ? (
+              <p className="text-xs text-ember">
+                {state.fieldErrors.hrPlus2Min}
+              </p>
+            ) : null}
+          </label>
+
+          <label className="grid gap-2 text-sm font-medium text-ink">
+            Nasal-only ride
+            <select
+              className={fieldClassName()}
+              name="nasalOnly"
+              value={values.nasalOnly}
+              onChange={(event) =>
+                setValues((current) => ({
+                  ...current,
+                  nasalOnly: event.target
+                    .value as CardioFormValues["nasalOnly"],
+                }))
+              }
+            >
+              <option value="">Not a nasal-only ride</option>
+              <option value="pass">Pass (nasal the whole ride)</option>
+              <option value="fail">Fail (had to mouth-breathe)</option>
+            </select>
+          </label>
+
+          <label className="grid gap-2 text-sm font-medium text-ink">
+            Minutes held nasal
+            <input
+              className={fieldClassName()}
+              name="nasalMinutes"
+              inputMode="numeric"
+              value={values.nasalMinutes}
+              onChange={(event) =>
+                setValues((current) => ({
+                  ...current,
+                  nasalMinutes: event.target.value,
+                }))
+              }
+            />
+            {state.fieldErrors?.nasalMinutes ? (
+              <p className="text-xs text-ember">
+                {state.fieldErrors.nasalMinutes}
+              </p>
+            ) : null}
+          </label>
+
+          <label className="grid gap-2 text-sm font-medium text-ink">
             Cadence min
             <input
               className={fieldClassName()}
