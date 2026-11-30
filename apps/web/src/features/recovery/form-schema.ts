@@ -32,7 +32,7 @@ export const recoveryCheckinFormSchema = z.object({
   energyLevel: parseOptionalNumber(z.number().int().min(1).max(10), "Energy"),
   stressLevel: parseOptionalNumber(z.number().int().min(1).max(10), "Stress"),
   sorenessLevel: parseOptionalNumber(
-    z.number().int().min(1).max(10),
+    z.number().int().min(0).max(10),
     "Soreness",
   ),
   alcoholCount: parseOptionalNumber(
