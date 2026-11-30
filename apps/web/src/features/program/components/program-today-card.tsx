@@ -8,6 +8,7 @@ import { AdherenceBanners, Scorecard, StreakLine } from "./adherence";
 import { STATUS_LABEL, dayShort } from "../helpers";
 import { KneeCheckPanel } from "./knee-check-panel";
 import { SorenessPanel } from "./soreness-panel";
+import { ColdPlungePanel } from "./cold-plunge-panel";
 import { MakeUpControl } from "./make-up-control";
 import { SkipControl } from "./session-outcome-controls";
 import { CheckOffControl } from "./check-off-control";
@@ -343,6 +344,24 @@ export function ProgramTodayCard({
           guidance={today.soreness.guidance}
         />
       )}
+
+      <ColdPlungePanel date={today.today} done={today.coldPlunge.done} />
+
+      {today.liftBreak && liftPending ? (
+        <div className="rounded-2xl border border-ember/30 bg-ember/10 px-4 py-3 text-xs text-ink/80">
+          <p className="font-semibold text-ink">
+            First lift back:{" "}
+            {today.liftBreak.atLeast
+              ? "a week or more"
+              : `${today.liftBreak.days} days`}{" "}
+            since your last lift.
+          </p>
+          <p className="mt-0.5">
+            Use your last loads today, even if the logger suggests more; add
+            weight from the next session. Stop a set 2 reps short of failure.
+          </p>
+        </div>
+      ) : null}
 
       {today.testWeek ? (
         <div className="rounded-2xl border border-pine/25 bg-pine/5 px-4 py-3 text-xs text-ink/75">

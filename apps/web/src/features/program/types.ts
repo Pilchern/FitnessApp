@@ -142,6 +142,10 @@ export type ProgramToday = {
   testWeek: { label: string | null } | null;
   /** First week of the month: retest the area furthest from its target. */
   retest: { label: string; pctOfTarget: number } | null;
+  /** Morning cold plunge (non-PT mornings), saved on the day's recovery row. */
+  coldPlunge: { done: boolean };
+  /** Days since the last lift when it is a break (5+), else null; atLeast = none in the lookback. */
+  liftBreak: { days: number; atLeast: boolean } | null;
 };
 
 export type ProgramWeekDay = {

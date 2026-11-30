@@ -15,6 +15,7 @@ import type {
   ProgramRepository,
   SaveKneeCheckInput,
   SaveSorenessInput,
+  SaveColdPlungeInput,
   SetCheckoffInput,
   ReplaceKneeTestsInput,
   SaveFitnessTestsInput,
@@ -525,6 +526,12 @@ export class SupabaseProgramRepository implements ProgramRepository {
   async saveSoreness(input: SaveSorenessInput) {
     await this.saveRecoveryColumns(input.userId, input.checkinDate, {
       soreness_level: input.sorenessLevel,
+    });
+  }
+
+  async saveColdPlunge(input: SaveColdPlungeInput) {
+    await this.saveRecoveryColumns(input.userId, input.checkinDate, {
+      cold_plunge_completed: input.done,
     });
   }
 
