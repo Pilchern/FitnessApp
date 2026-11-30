@@ -72,6 +72,32 @@ export async function logSorenessAction(
   }
 }
 
+const coldPlungeSchema = z.object({
+  checkinDate: isoDate,
+  done: z.enum(["yes", "no"]).transform((v) => v === "yes"),
+});
+
+/** Morning cold plunge tap, saved into the day's recovery row. */
+export async function logColdPlungeAction(
+  _previous: ProgramActionState,
+  formData: FormData,
+): Promise<ProgramActionState> {
+  try {
+    const user = await requireCurrentUser();
+    const parsed = coldPlungeSchema.parse({
+      checkinDate: formData.get("checkinDate"),
+      done: formData.get("done"),
+    });
+    const { programService } = await createCoreServices();
+    await programService.saveColdPlunge({ userId: user.id, ...parsed });
+    revalidateProgramViews();
+    revalidatePath("/recovery");
+    return { saved: true };
+  } catch (error) {
+    return parseActionError(error);
+  }
+}
+
 const checkoffSchema = z.object({
   programSessionId: z.string().uuid(),
   date: isoDate,

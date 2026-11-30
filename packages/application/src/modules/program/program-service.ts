@@ -42,6 +42,15 @@ export const saveSorenessSchema = z.object({
 
 export type SaveSorenessInput = z.infer<typeof saveSorenessSchema>;
 
+/** Morning cold plunge tap (recovery_checkins.cold_plunge_completed). */
+export const saveColdPlungeSchema = z.object({
+  userId: uuidSchema,
+  checkinDate: isoDateSchema,
+  done: z.boolean(),
+});
+
+export type SaveColdPlungeInput = z.infer<typeof saveColdPlungeSchema>;
+
 /** Mark a session done on a date, or take the check back. */
 export const setCheckoffSchema = z.object({
   userId: uuidSchema,
@@ -224,6 +233,8 @@ export interface ProgramRepository {
   saveKneeCheck(input: SaveKneeCheckInput): Promise<void>;
   /** Saves soreness into the day's recovery row, creating it when missing. */
   saveSoreness(input: SaveSorenessInput): Promise<void>;
+  /** Saves the cold plunge tick into the day's recovery row. */
+  saveColdPlunge(input: SaveColdPlungeInput): Promise<void>;
   /** Live check-offs whose date is in the range. */
   listCheckoffs(
     userId: UserId,
@@ -294,6 +305,10 @@ export class ProgramService {
 
   async saveSoreness(input: unknown) {
     return this.repository.saveSoreness(saveSorenessSchema.parse(input));
+  }
+
+  async saveColdPlunge(input: unknown) {
+    return this.repository.saveColdPlunge(saveColdPlungeSchema.parse(input));
   }
 
   async listCheckoffs(userId: UserId, startDate: IsoDate, endDate: IsoDate) {

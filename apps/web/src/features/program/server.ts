@@ -328,6 +328,10 @@ export type ProgramContext = {
   sorenessToday: number | null;
   /** Sessions marked done with a tap (PT HEP, core, mobs...). */
   checkoffs: ProgramSessionCheckoff[];
+  /** Today's cold plunge tick. */
+  coldPlungeToday: boolean;
+  /** Days since the last logged lift before today; null when none in the lookback. */
+  daysSinceLastLift: number | null;
 };
 
 /** Everything the program screens share; null without an active program. */
@@ -455,6 +459,10 @@ export async function loadProgramContext(
     rides,
     fitnessTests,
     checkoffs,
+    coldPlungeToday:
+      recovery.find((r) => r.checkinDate === today)?.coldPlungeCompleted ===
+      true,
+    daysSinceLastLift: daysSinceLastLift(logged, today),
     sorenessToday:
       recovery.find((r) => r.checkinDate === today)?.sorenessLevel ?? null,
     restingHr: recovery.map((r) => ({
@@ -533,9 +541,40 @@ function buildToday(ctx: ProgramContext): {
         guidance: sorenessGuidance(ctx.sorenessToday),
       },
       ...fitnessTestCallouts(ctx),
+      coldPlunge: { done: ctx.coldPlungeToday },
+      // The lookback holds about a week of lifts: none in it is a break too.
+      liftBreak:
+        ctx.daysSinceLastLift == null
+          ? { days: 7, atLeast: true }
+          : ctx.daysSinceLastLift >= BREAK_DAYS
+            ? { days: ctx.daysSinceLastLift, atLeast: false }
+            : null,
     },
   };
 }
+
+/** Days since the most recent lift logged before today (null when none in range). */
+function daysSinceLastLift(
+  logged: Pick<StrengthSession, "sessionDate">[],
+  today: string,
+): number | null {
+  const last = logged
+    .map((l) => l.sessionDate)
+    .filter((d) => d < today)
+    .sort()
+    .pop();
+  return last ? dayGap(last, today) : null;
+}
+
+function dayGap(from: string, to: string) {
+  return Math.round(
+    (Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) /
+      86_400_000,
+  );
+}
+
+/** First lift back after a break: repeat last loads. */
+const BREAK_DAYS = 5;
 
 /** Test-week battery step for today, else (days 1-7) the weakest area to retest. */
 function fitnessTestCallouts(
