@@ -1,6 +1,7 @@
 import "server-only";
 
 import {
+  isColdPlungeLiftDay,
   addDays,
   buildDayPlan,
   buildLiftLoggerPlan,
@@ -541,7 +542,10 @@ function buildToday(ctx: ProgramContext): {
         guidance: sorenessGuidance(ctx.sorenessToday),
       },
       ...fitnessTestCallouts(ctx),
-      coldPlunge: { done: ctx.coldPlungeToday },
+      coldPlunge: {
+        done: ctx.coldPlungeToday,
+        liftDay: isColdPlungeLiftDay(today, ctx.liftIdByDate.has(today)),
+      },
       // The lookback holds about a week of lifts: none in it is a break too.
       liftBreak:
         ctx.daysSinceLastLift == null

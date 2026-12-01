@@ -1,4 +1,4 @@
-# Nick's fitness and health plan (as of Sat 2026-10-17)
+# Nick's fitness and health plan (as of Sat 2026-10-17; v2.23 research integration 2026-12-01, section 18)
 
 Purpose: single source of truth for Claude Code working on this repo. Facts are tagged [stated] (Nick said it), [doc] (from his AI-Lab notes), [built] (exists in the app/database now), or [assumed] (a call made on 2026-10-09, change freely).
 
@@ -81,6 +81,8 @@ Pre-injury baselines (resume targets after clearance, re-enter light over 2-3 we
 
 ## 5. Cardio
 
+- v2.23 (2026-12-01) [stated]: Tue VO2 4x4 (unchanged), **Thu tempo 35-40 min** (8 min easy, 25-30 min at 140-155 bpm, talking hard; Settings › Cardio tempo band) replacing Zone 2 45 + 6 x 20 s sprints (sprints dropped: two hard efforts the night before Friday plyos and lift), Sat long Zone 2 (unchanged). Weekly about 138 min rising to 168 as Saturday ramps [computed], over the ~120 min target [fact, Galpin]. See section 18.
+
 - Zone 2 target (since 2026-11-17): 130-145 bpm, hard cap 145, set in Settings › Cardio (`zone2_hr_low/high`), conversational pace. Earlier: 125-144 (65-75% of max HR 192). The power band 97-130 W (56-75% of FTP 173 W, tested 2026-05-21) is pre-injury and too high until a retest after surgeon clearance. [doc/stated]
 - Heart rate check (2026-11-22) [fact/inferred]: heart rate comes from the Apple Watch. Max HR 192 is from 2023 (189-192 on six rides that year); the 2026-05-21 FTP test reached 187, so the true max now is about 188-190 [inferred]. Resting HR median 67 (Sep), 69.5 (Oct), 71 (Nov), up with detraining. 130-145 is 68-76% of max and 49-61% of heart rate reserve, sitting on the 180-age rule (148, minus 5 on return from injury = 143). Karvonen 60-70% would put Zone 2 at 144-156, inflated by the higher resting HR; keep 130-145 [inferred]. Recalibrate from VT1 at the 2027-02 lab test. Watch zones set by hand to match: Z1 under 130, Z2 130-145, Z3 146-157, Z4 158-169, Z5 170+ (iPhone Watch app › Workout › Heart Rate Zones › Manual). The VO2 target 165 sits in Z4; 4 x 4 work at 90-95% of max is 173-182, which 3 min intervals rarely reach on wrist HR.
 - Zone 2 by power (2026-11-22) [app/inferred]: Zone 2 minutes are now credited by a provisional 65-90 W band (`PROVISIONAL_ZONE2_WATTS`, `ZONE2_CREDIT_BY = "power"` in `strain-sleep.ts`); a minute in the band whose heart rate is above the Settings high end (145) does not count; rides with no power fall back to the 130-145 bpm band. Why: wrist HR at the same effort swung 20+ bpm (143 at 55 W on a weekday evening, 119 at 70 W on a Saturday morning). Band from the rides that held 130-145 bpm (65-72 W averages including warm-up, 89 W on a fresh day). After the FTP retest set `PROVISIONAL_ZONE2_WATTS` to null and update `CURRENT_FTP_WATTS`. Past rides keep their stored minutes (no per-sample data is kept).
@@ -111,14 +113,14 @@ Pre-injury baselines (resume targets after clearance, re-enter light over 2-3 we
 4. Mobility 15 min (static stretching; no knee-loaded stretches while rehabbing). Guided routine in the app (`/routines/mobility`, about 14 min: neck, doorway chest, lat, cross-body shoulder, seated thoracic rotation and extension, wrists, strap hamstrings and wall calves both sides, then left-hip-flexor and right figure-4 only). Content lives in `apps/web/src/lib/routines.ts`; each habit's Guide link and the end-of-routine "Mark done" tick the habit.
 5. Protein 180 g (added 2026-11-22): tick when the day's protein target was hit; the only nutrition signal besides the weekly weight trend.
 
-Already tracked elsewhere in the app, do not duplicate: cold plunge (recovery check-in; M-F first thing in the morning, 55F, 5 min, then sunlight), wake and bed time (recovery check-in), alcohol (recovery check-in), supplements (kind = supplement).
+Already tracked elsewhere in the app, do not duplicate: cold plunge (recovery check-in and the Today card; from 2026-12-01 Tue/Thu/Sat/Sun mornings only, never a lift day, 55F, 5 min, then sunlight), wake and bed time (recovery check-in), alcohol (recovery check-in), supplements (kind = supplement).
 
 ## 7. Recovery and sleep
 
 - Anchor the wake time, not the bedtime [stated 2026-10-12: bedtime and wake should not be set in stone; struggling to fall asleep and to get up before 6:30]. Ranked by value: (1) same wake time 7 days a week, 6:00 AM give or take 30 min, weekends included [stated 2026-10-19: moved from 6:30 to 5:30 because the household is up at 5:30 and sleep after that is fragmented; same day, owner set 6:00 instead]; (2) a fixed wind-down (phone-free from 8:30 PM, dim lights, caffeine cutoff 11 AM); (3) morning light right after waking; (4) a fixed bedtime, lowest, and counterproductive with trouble falling asleep. Basis: CBT-I (fixed rise time, sleepy-gated bedtime) and sleep-regularity research (Windred 2024, UK Biobank).
 - Bedtime: in bed and trying to sleep 9:30 to 10 PM [stated 2026-10-19]. That is about 8 h in bed (Attia: 8-9 h), about 7.5 h asleep, which is the app's sleep target (readiness and sleep need). Awake more than about 20 min: get up, dim light, return when sleepy. Replaces the 2026-10-12 "not before 9:45, asleep by 10:30" window.
 - Watch data, 6 nights to 2026-10-12 [fact]: about 8.2 h asleep, 8.6 h in the sleep window, 6.9 to 9.25 h range. Duration is fine; the 2.3 h swing points to irregular timing [inferred]. Track wake-time variability (bedtime and wake now sync from Apple Health), not a bedtime hit rate. Night knee pain delaying sleep onset is a PT question, not something to coach here.
-- Cold plunge M-F AM is fine because lifts are in the evening. If lifts move to the morning, no plunge within about 2 hours after lifting (Huberman).
+- Cold plunge (changed 2026-12-01, v2.23): Tue/Thu/Sat/Sun mornings only, never on a lift day (Mon/Wed/Fri or a make-up lift). Post-exercise cold water immersion blunts hypertrophy but not max strength [fact: Roberts 2015, Fyfe 2019]; a morning plunge ~10 h before an evening lift is likely a smaller effect [inferred], but moving it costs nothing and left-quad growth is the top priority. Cold showers any day. The Today card hides the tap on lift days; the Recovery form warns.
 - Wearable: keeping the Apple Watch, no ring [stated 2026-10-12; replaces the earlier Oura Ring 5 plan]. iPhone user; steps and sleep also feed UHC Rewards. Withings scale for weight. Health Auto Export relays Watch and Peloton data to the app hourly.
 - Recovery coaching in the app already warns on soreness 8+ and low readiness.
 
@@ -129,7 +131,8 @@ Already tracked elsewhere in the app, do not duplicate: cold plunge (recovery ch
 - Recovery mode, not a cut: small surplus above maintenance, protein holds at about 180 g/day, eat to satiety with protein priority. Actual TDEE is lower right now than pre-injury. Anchor-based meals, no calorie logging app. [stated/doc]
 - Weekday anchors: morning shake (whey + collagen + milk), 10:30 AM Greek yogurt + berries + flax + granola, psyllium husk before lunch, 2 PM lean protein + controlled carbs, post-lift whey only if dinner is more than 30-45 min out, dinner protein-centered with 2 Brazil nuts. Total about 160-185 g protein. Protein powder: Huel Black vanilla. [doc/stated]
 - Appetite note: not hungry until about noon during rehab; likely still short on protein and calories. Watch the weekly weigh-in trend (Withings) rather than logging.
-- Fiber target about 50 g (Attia) [assumed, not set in the app]. Calorie target intentionally unset in the app.
+- Fiber 35 g (2026-12-01): 13-15 g per 1,000 kcal x 2,450 = 32-37 g [fact, Galpin; computed]; profile target 38 -> 35. Not logged; awareness only.
+- 2026-12-01 [stated]: no logging; eating protein before noon now (Greek yogurt + Huel shake). Targets 2,450 kcal / 200 g protein / 255 g net carbs / 70 g fat (Settings). No cut until the left-leg strength LSI is near 90% [fact rule, Galpin: rehab may need ~+10% kcal]. Creatine 5 g already in the stack.
 - The post-clearance cut (day-specific calories, deficit math, stall diagnostic) is parked in AI-Lab fitness-resumption-reference.md. Do not reactivate before full training returns.
 - Pace guard: losing over 1.5 lb/week means add calories; under 0.5 lb/week means audit weekends before cutting weekdays. [doc]
 - Winter-to-summer body composition plan (lean gain, then cut) is in section 17, pending the 2026-10-24 DEXA.
@@ -240,4 +243,29 @@ Scan-day protocol (repeat exactly each time):
 - Day before: normal dinner by about 8 PM, no alcohol, no unusually salty or large meal. Upper-body lifting is fine; if PT that morning leaves the knee more swollen than usual on scan morning, reschedule.
 - Scan morning: wake 5:30, water only (normal amount), no food, no coffee. Withings weigh-in at home right after the bathroom (gives a BIA-to-DEXA offset). Tape waist at the navel and both thighs 6 inches above the kneecap. Metal-free clothes, nothing in pockets. Empty the bladder right before the scan.
 - After: eat, then the Saturday ride. Ask for the full PDF with regional (per-leg, per-arm, trunk) results.
+
+## 18. Training research integration (program v2.23, 2026-12-01) [stated unless tagged]
+
+Source: owner brief of 2026-12-01 (Galpin, Rusin, Gibala/Joyner, Stamatakis). Tags: [fact] from those sources, [computed] by code from live data, [inferred], [hypothesis].
+
+**Leg asymmetry is the primary objective until return to sport.**
+- Live L vs R [computed, LSI = L/R x 100]: DEXA leg lean 19.1 / 21.2 lb = 90.1% (9.9% apart); thigh girth 43 / 47 cm = 91.5% (11/08); crane 90° 521 / 574 N = 90.8% same day, 88.2% vs the right's best 591 N (11/22); single-leg extension 26 / 27 reps at 35 lb = 96.3%.
+- Galpin bands [fact]: size (DEXA lean, girth) under 5% green, 5-10% yellow, over 10% red; function (strength, power, hops) under 10% green, 10-20% yellow, over 20% red. ACL return to sport: LSI 90%+ on quad strength and the hop battery [fact]; LSI overstates recovery when the right leg detrains [fact], so the knee screen also shows crane N per kg of body weight and the left as a % of the right's best.
+- Volume: every single-leg lift already has +1 left set; Block 2 is L 36 vs R 28 sets a week = 129% [computed], above Galpin's +20% [fact]. The program page and the weekly review flag a logged week under 120%.
+- Cutting sports: the `cutting` gate keeps its 100% quad symmetry line and adds the hop battery at 90%+, plus PT and surgeon OK. Max-effort hop tests wait on the new `hop_battery` gate (PT clears).
+- Tests: crane monthly, single-leg extension weekly, thigh girth monthly, DEXA 2027-01-16 and 2027-04-16.
+
+**Blocks.** The program already runs build/deload by post-op week: Block 3 weeks 19-21 (from 12/21), deload + test weeks 22 (1/11), 27 (2/15), 32 (3/22), taper + RTS battery 37-38 (4/26-5/9), RTS from week 39 (gate earliest 5/17). That is 3-4 build weeks per deload vs Galpin's 5:1 [fact]; kept, as the more conservative option during graft maturation. Deload = one set off (4 -> 3 = 75% volume [computed]) and no load increase, vs ~70% [fact]. Fixed plate steps (2.5 lb) exceed the +3%/week cap on light loads (2.5 / 35 = 7% [computed]); accepted.
+
+**Lifting.** Order (program rules): readiness, warm-up, plyos/power, main pairs, accessories; Block 3 is 3-5 reps with a 180 s rest floor. Added: a six-step 10 min warm-up (Rusin [fact]), Wednesday Farmer Carry 3 x 40 s (DBs max 52.5 lb/hand = 57% of body weight [computed], so body weight x 30 s is out of reach; target 52.5 lb x 60 s [inferred]), the progression ladder for new or returning leg movements, extra left sets last. Rear delt fly stays in place of band face pulls (bands limited since 11/16).
+
+**Conditioning** (section 5): Tue 4x4 at 85-95% HRmax [fact], Thu tempo, Sat long easy. Hard minutes (85%+ of max HR 192 = 163 bpm [computed]) are now stored per ride from the Watch heart rate series. Treadmill jog intervals stay rehab, not conditioning.
+
+**Readiness.** The Today card adds a multi-day trend [fact, Galpin rules; thresholds inferred]: HRV more than 1 SD under or resting HR more than 1 SD over its own prior-30-day baseline (14+ values) is an off morning. One off morning: ignore. 3 in a row or 4 of the last 6: train lighter (drop a set or 5-10% load, no progression). 7 in a row, or HRV low + resting HR high + energy/soreness/stress worse for 3 mornings: restore day at about 50%. Soreness: 3/10 or less train, over 6 skip the group (existing soreness tap).
+
+**Testing battery** (`/program/tests`): weeks 2027-01-11 (baseline), 2027-03-22, 2027-06-21. Added synced rows: resting HR 7-day median (under 60 target, 70 flag [inferred floor]) and Apple Watch VO2max (35 floor, 50 target [fact, brief]). Test order: body comp/movement, power, strength, endurance, VO2 last [fact].
+
+**Daily and weekly.** Exercise snacks 4-5 min on office days (habit; VILPA ~4.4 min/day linked to ~26-30% lower mortality [fact, Stamatakis]); weekly review "Week checks" card: 5-4-3-2-1 [fact, Galpin] with the app's day definitions [inferred], conditioning minutes vs ~120, hard minutes, HR recovery, L/R single-leg sets, snack days. Hydration about half body weight in oz a day (~91 oz [computed]) and ~6 oz every 15-20 min on rides. Sleep timing flag: a 6 PM lift of ~85 min ends about 7:30, about 2 h before the 9:30 bedtime, short of the ~6 h guidance [fact; computed]; not fixable without moving lifts.
+
+**Fertility (trying to conceive since 2026-09).** No sauna or hot tub [fact, general]; no curcumin [hypothesis/anecdote]; no tongkat, fadogia or ashwagandha without a test-based reason [fact, Galpin]. None are in the current supplement list. Cold plunge is not a concern here.
 

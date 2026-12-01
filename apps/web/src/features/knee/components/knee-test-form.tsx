@@ -93,9 +93,12 @@ export function KneeTestForm({
   today,
   spreadLimitN,
   rightBests,
+  hopsOpen,
 }: {
   today: string;
   spreadLimitN: number;
+  /** hop_battery gate cleared by PT (program v2.23): max-effort hop tests. */
+  hopsOpen: boolean;
   /** Right-leg crane best per earlier test date, oldest first (90° only). */
   rightBests: { date: string; right: number }[];
 }) {
@@ -411,12 +414,18 @@ export function KneeTestForm({
 
       <details className={fieldset}>
         <summary className="cursor-pointer text-xs font-semibold uppercase tracking-[0.18em] text-pine">
-          Later: ACL-RSI and hop tests
+          ACL-RSI and hop tests
         </summary>
         <label className="mt-3 grid gap-1 text-xs text-ink/80">
           ACL-RSI total % (monthly){box("rsi", "ACL-RSI")}
         </label>
-        {HOPS.map((h) => (
+        {hopsOpen ? null : (
+          <p className="mt-3 text-xs text-ink/60">
+            Hop tests wait on the &quot;Hop test battery&quot; gate: PT clears
+            max-effort single-leg hops (Settings).
+          </p>
+        )}
+        {(hopsOpen ? HOPS : []).map((h) => (
           <div key={h.key} className="mt-3">
             <p className="text-xs text-ink/70">{h.label}, 3 trials</p>
             <div className="mt-1 space-y-2">

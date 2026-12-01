@@ -36,7 +36,9 @@ import { verifyAppleHealthRequest } from "../verify-request";
 const appleHealthWorkoutPayloadSchema = z.object({
   workout_id: z.string().trim().min(1),
   workout_type: z.string().trim().min(1),
-  session_kind: z.enum(["zone2", "vo2", "recovery", "other"]).optional(),
+  session_kind: z
+    .enum(["zone2", "vo2", "recovery", "other", "tempo"])
+    .optional(),
   start: z.string().datetime({ offset: true }).or(z.string().datetime()),
   end: z
     .string()

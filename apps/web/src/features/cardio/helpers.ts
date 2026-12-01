@@ -141,6 +141,8 @@ export function formatSessionKind(value: CardioSession["sessionKind"]) {
       return "Zone 2";
     case "vo2":
       return "VO2";
+    case "tempo":
+      return "Tempo";
     case "recovery":
       return "Recovery";
     default:

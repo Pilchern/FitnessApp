@@ -18,6 +18,8 @@ export type CardioPlanSettings = Pick<
   | "zone2HrLow"
   | "zone2HrHigh"
   | "vo2TargetHr"
+  | "tempoHrLow"
+  | "tempoHrHigh"
   | "cardioPlanStart"
   | "vo2IntervalMinutesByWeek"
   | "longRideMinutesByWeek"
@@ -107,6 +109,13 @@ export function vo2Target(settings: Pick<CardioPlanSettings, "vo2TargetHr">) {
   return `HR ${settings.vo2TargetHr}+ by the end of each interval.`;
 }
 
+/** Program v2.23: Thursday tempo, steady and moderately hard. */
+export function tempoTarget(
+  settings: Pick<CardioPlanSettings, "tempoHrLow" | "tempoHrHigh">,
+) {
+  return `HR ${settings.tempoHrLow}-${settings.tempoHrHigh} bpm: talking is hard, steady through the main block.`;
+}
+
 /** Program v2.22: the last part of the 45-min Zone 2 ride. */
 export const SPRINT_FINISHER =
   "Then 6 x 20 s all-out / 40 s easy: seated, cadence-driven, current resistance, no standing.";
@@ -184,6 +193,7 @@ export type RideGoals = {
 
 const ZONE2_CADENCE = "85–90 rpm";
 const VO2_CADENCE = "95–105 rpm, seated";
+const TEMPO_CADENCE = "85–95 rpm, seated";
 
 function resistanceHint(last: RideHistoryEntry, watts: number) {
   if (last.resistanceMin != null && last.resistanceMax != null) {
@@ -380,6 +390,43 @@ export function rideGoals(
       resistance: resistanceHint(last, watts),
       heartRate: `${settings.vo2TargetHr}+ bpm by the end of each interval`,
       basis: `Last VO2 (${last.sessionDate}): intervals ${outputs.join(", ")} W, mean ${base}; ${why}.`,
+    };
+  }
+  if (ride.kind === "tempo") {
+    const last = rides.find(
+      (r) =>
+        r.sessionKind === "tempo" &&
+        (r.durationMinutes ?? 0) >= RIDE_GOAL_MIN_MINUTES &&
+        (r.avgOutput ?? 0) > 0,
+    );
+    if (!last) return null;
+    const base = Math.round(last.avgOutput as number);
+    const hr = last.avgHeartRate;
+    let delta = 0;
+    let why: string;
+    if (hr != null && hr > settings.tempoHrHigh) {
+      delta = -RIDE_WATT_STEP;
+      why = `HR ${hr} ran over ${settings.tempoHrHigh}: back off ${RIDE_WATT_STEP} W`;
+    } else if (hr != null && hr < settings.tempoHrLow) {
+      const held = holdReason();
+      delta = held ? 0 : RIDE_WATT_STEP;
+      why = held
+        ? `HR ${hr} sat under ${settings.tempoHrLow}, but ${held}: hold`
+        : `HR ${hr} sat under ${settings.tempoHrLow}: up ${RIDE_WATT_STEP} W`;
+    } else {
+      why = hr == null ? "no HR logged: hold" : `HR ${hr} in the band: hold`;
+    }
+    const watts = base + delta;
+    return {
+      watts,
+      kj:
+        ride.minutesMax != null
+          ? Math.round((watts * ride.minutesMax * 60) / 1000)
+          : null,
+      cadence: TEMPO_CADENCE,
+      resistance: resistanceHint(last, watts),
+      heartRate: `${settings.tempoHrLow}–${settings.tempoHrHigh} bpm`,
+      basis: `Last tempo (${last.sessionDate}): ${base} W avg; ${why}.`,
     };
   }
   return null;

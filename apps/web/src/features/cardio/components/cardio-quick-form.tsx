@@ -165,6 +165,7 @@ export function CardioQuickForm({
           >
             <option value="zone2">Zone 2</option>
             <option value="vo2">VO2</option>
+            <option value="tempo">Tempo</option>
             <option value="recovery">Recovery</option>
             <option value="other">Other</option>
           </select>

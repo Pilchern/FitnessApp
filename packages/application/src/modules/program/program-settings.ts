@@ -115,6 +115,9 @@ export type ProgramSettings = {
   zone2HrHigh: number;
   /** VO2 intervals: reach this heart rate by the end of each interval. */
   vo2TargetHr: number;
+  /** Tempo ride (program v2.23): moderately hard, talking difficult, bpm. */
+  tempoHrLow: number;
+  tempoHrHigh: number;
   /** Monday of cardio week 1 ("YYYY-MM-DD"); blank = progression off. */
   cardioPlanStart: string;
   /** Work interval minutes by cardio week, "3,3,4"; the last value holds. */
@@ -242,6 +245,8 @@ export const DEFAULT_PROGRAM_SETTINGS: ProgramSettings = {
   zone2HrLow: 130,
   zone2HrHigh: 145,
   vo2TargetHr: 165,
+  tempoHrLow: 140,
+  tempoHrHigh: 155,
   cardioPlanStart: "",
   vo2IntervalMinutesByWeek: "3,3,4,4,4,4",
   longRideMinutesByWeek: "60,65,70,75,80,90",

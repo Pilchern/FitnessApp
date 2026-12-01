@@ -467,6 +467,13 @@ export type HealthAutoExportOptions = {
    * as VO2 with each interval's average watts.
    */
   vo2IntervalMinutesByDate?: Record<string, number>;
+  /**
+   * Local dates the program plans a tempo ride. A ride on one of these dates
+   * that shows no VO2 intervals is saved as tempo (program v2.23).
+   */
+  tempoDates?: string[];
+  /** 85% of max heart rate, bpm: minutes at or above it are hard minutes. */
+  hardBpm?: number | null;
 };
 
 /**
@@ -482,6 +489,17 @@ export function zone2MinutesFromHeartRate(
     (data ?? []).map((p) => ({ date: p.date, value: p.Avg ?? p.qty })),
   );
   return points ? Math.round(minutesInBand(points, band)) : null;
+}
+
+/** Minutes at or above `threshold` bpm (85% of max HR) from workout heart rate. */
+export function hardMinutesFromHeartRate(
+  data: HaeWorkout["heartRateData"],
+  threshold: number,
+): number | null {
+  const points = timedPoints(
+    (data ?? []).map((p) => ({ date: p.date, value: p.Avg ?? p.qty })),
+  );
+  return points ? Math.round(minutesInBand(points, [threshold, 300])) : null;
 }
 
 type TimedPoint = { at: number; value: number; span: number };
@@ -796,12 +814,19 @@ function mapWorkout(
   const intervalOutputs = vo2Minutes
     ? intervalOutputsFromPower(workout.cyclingPower, vo2Minutes)
     : null;
+  const tempoDay = (options.tempoDates ?? []).includes(
+    toIsoDate(workout.start) ?? "",
+  );
+  const hardMinutes = options.hardBpm
+    ? hardMinutesFromHeartRate(heartRate, options.hardBpm)
+    : null;
 
   return {
     // Export v1 has no id; start time is unique per workout.
     workout_id: workout.id?.trim() || `hae:${name}:${start}`,
     workout_type: name,
-    session_kind: intervalOutputs ? "vo2" : "zone2",
+    session_kind: intervalOutputs ? "vo2" : tempoDay ? "tempo" : "zone2",
+    ...(hardMinutes != null ? { hard_minutes: hardMinutes } : {}),
     ...(intervalOutputs
       ? {
           interval_outputs: intervalOutputs,
@@ -872,6 +897,7 @@ export function dedupeOverlappingRides(
     // Power-measured Zone 2 comes with the winner when it has power.
     zone2_minutes: winner.zone2_minutes ?? other.zone2_minutes,
     zone2_heart_rate: winner.zone2_heart_rate ?? other.zone2_heart_rate,
+    hard_minutes: winner.hard_minutes ?? other.hard_minutes,
     ...(winner.interval_outputs == null && other.interval_outputs != null
       ? {
           session_kind: other.session_kind,

@@ -5,7 +5,7 @@ export const cardioSessionFormSchema = z.object({
   id: optionalString,
   trainingTemplateId: optionalString,
   sessionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  sessionKind: z.enum(["zone2", "vo2", "recovery", "other"]),
+  sessionKind: z.enum(["zone2", "vo2", "recovery", "other", "tempo"]),
   plannedVsCompleted: z.enum(["planned", "completed", "partial", "skipped"]),
   durationMinutes: parseOptionalNumber(z.number().int().min(0), "Duration"),
   avgHeartRate: parseOptionalNumber(

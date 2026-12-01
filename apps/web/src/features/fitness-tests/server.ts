@@ -1,6 +1,7 @@
 import "server-only";
 
 import {
+  addDays,
   evaluateFitnessTests,
   FITNESS_TEST_FIELDS,
   fitnessTestLookbackStart,
@@ -17,6 +18,8 @@ import {
 import type { FitnessTestsPageData } from "./types";
 
 const HISTORY_ROWS = 30;
+/** A year, so the latest Watch VO2max estimate is found even when it is old. */
+const DAILY_LOOKBACK_DAYS = 365;
 
 export async function getFitnessTestsPageData(): Promise<FitnessTestsPageData> {
   const user = await requireCurrentUser();
@@ -24,8 +27,9 @@ export async function getFitnessTestsPageData(): Promise<FitnessTestsPageData> {
   const today = getZonedDate(profile?.timezone || "UTC")
     .toISOString()
     .slice(0, 10);
-  const { programService, dexaScanService } = await createCoreServices();
-  const [tests, scans, program, settingRows] = await Promise.all([
+  const { programService, dexaScanService, dailyActivityService } =
+    await createCoreServices();
+  const [tests, scans, program, settingRows, daily] = await Promise.all([
     programService.listFitnessTests(
       user.id,
       fitnessTestLookbackStart(today),
@@ -34,6 +38,12 @@ export async function getFitnessTestsPageData(): Promise<FitnessTestsPageData> {
     dexaScanService.list(user.id),
     programService.getActiveProgram(user.id),
     programService.listSettings(user.id),
+    dailyActivityService.listByDateRange({
+      userId: user.id,
+      startDate: addDays(today, -DAILY_LOOKBACK_DAYS),
+      endDate: today,
+      limit: 400,
+    }),
   ]);
   const latestScan =
     [...scans].sort((a, b) => b.scanDate.localeCompare(a.scanDate))[0] ?? null;
@@ -53,6 +63,11 @@ export async function getFitnessTestsPageData(): Promise<FitnessTestsPageData> {
             heightIn: latestScan.heightIn ?? null,
           }
         : null,
+      daily: daily.map((d) => ({
+        date: d.metricDate,
+        restingHeartRate: d.restingHeartRate,
+        vo2Max: d.vo2Max,
+      })),
     }),
     placeholders: gatedPlaceholders(program?.gates ?? [], today),
     nextTestWeek:

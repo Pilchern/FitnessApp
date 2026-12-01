@@ -347,10 +347,89 @@ function ffmiRow(scan: FfmiScan | null): FitnessTestRow {
   };
 }
 
+/** Synced daily values the battery reads (Apple Watch). */
+export type FitnessDailyMetric = {
+  date: IsoDate;
+  restingHeartRate: number | null;
+  vo2Max: number | null;
+};
+
+/** Resting HR: green under 60, red at 70 or more [inferred floor]. */
+export const RESTING_HR_TARGET = 60;
+export const RESTING_HR_FLAG = 70;
+/** Days in the resting HR median. */
+export const RESTING_HR_MEDIAN_DAYS = 7;
+/** Apple Watch VO2max estimate, ml/kg/min. */
+export const VO2MAX_FLOOR = 35;
+export const VO2MAX_TARGET = 50;
+
+/** Median resting HR over the last 7 synced days (lower is better). */
+function restingHrRow(daily: FitnessDailyMetric[]): FitnessTestRow {
+  const recent = daily
+    .filter((d) => d.restingHeartRate != null && d.restingHeartRate > 0)
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, RESTING_HR_MEDIAN_DAYS);
+  const values = recent
+    .map((d) => d.restingHeartRate as number)
+    .sort((a, b) => a - b);
+  const mid = Math.floor(values.length / 2);
+  const median =
+    values.length === 0
+      ? null
+      : values.length % 2
+        ? (values[mid] as number)
+        : ((values[mid - 1] as number) + (values[mid] as number)) / 2;
+  const tone: TestTone =
+    median == null
+      ? "none"
+      : median < RESTING_HR_TARGET
+        ? "green"
+        : median >= RESTING_HR_FLAG
+          ? "red"
+          : "amber";
+  return {
+    key: "resting_hr",
+    label: `Resting HR (${RESTING_HR_MEDIAN_DAYS}-day median, Watch)`,
+    unit: "bpm, under",
+    display: median == null ? null : String(round(median, 0)),
+    value: median,
+    target: RESTING_HR_TARGET,
+    floor: null,
+    tone,
+    testDate: recent[0]?.date ?? null,
+    // Lower is better: the share is target / value.
+    pctOfTarget: median == null ? null : RESTING_HR_TARGET / median,
+    flag: null,
+  };
+}
+
+/** Latest Apple Watch VO2max estimate. */
+function vo2MaxRow(daily: FitnessDailyMetric[]): FitnessTestRow {
+  const last = daily
+    .filter((d) => d.vo2Max != null && d.vo2Max > 0)
+    .sort((a, b) => b.date.localeCompare(a.date))[0];
+  const v = last?.vo2Max ?? null;
+  return {
+    key: "vo2max_watch",
+    label: "VO2max (Apple Watch estimate)",
+    unit: "ml/kg/min",
+    display: v == null ? null : String(round(v, 1)),
+    value: v,
+    target: VO2MAX_TARGET,
+    floor: VO2MAX_FLOOR,
+    tone: toneFor(v, VO2MAX_FLOOR, VO2MAX_TARGET),
+    testDate: last?.date ?? null,
+    pctOfTarget: v == null ? null : v / VO2MAX_TARGET,
+    flag: null,
+  };
+}
+
 /** Every scored row, in battery order. */
 export function evaluateFitnessTests(input: {
   tests: FitnessTest[];
   scan: FfmiScan | null;
+  /** Synced resting HR and VO2max (program v2.23); omit to leave them out. */
+  daily?: FitnessDailyMetric[];
 }): FitnessTestRow[] {
   const byKey = new Map(FITNESS_TEST_DEFS.map((d) => [d.key, d]));
   const def = (k: string) =>
@@ -366,14 +445,18 @@ export function evaluateFitnessTests(input: {
     def("bike_10min_distance"),
     ...recoveryRows(input.tests),
     def("nasal_steady_state_min"),
+    ...(input.daily ? [restingHrRow(input.daily), vo2MaxRow(input.daily)] : []),
   ];
 }
+
+const SYNCED_ROW_KEYS = new Set(["ffmi", "resting_hr", "vo2max_watch"]);
 
 /** The tested area furthest from its target (lowest share), for the monthly retest. */
 export function weakestTest(rows: FitnessTestRow[]): FitnessTestRow | null {
   let worst: FitnessTestRow | null = null;
   for (const r of rows) {
-    if (r.pctOfTarget == null || r.key === "ffmi") continue;
+    // FFMI and the synced Watch rows are not retested by hand.
+    if (r.pctOfTarget == null || SYNCED_ROW_KEYS.has(r.key)) continue;
     if (!worst || r.pctOfTarget < (worst.pctOfTarget as number)) worst = r;
   }
   return worst;

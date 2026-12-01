@@ -478,6 +478,18 @@ export const EXERCISE_CATALOG: ExerciseCatalogEntry[] = [
     category: "isolation",
     aliases: [],
   },
+  {
+    canonicalName: "Farmer Carry",
+    muscleGroup: "core",
+    movementPattern: "core",
+    category: "isolation",
+    aliases: [
+      "farmer's carry",
+      "farmers carry",
+      "farmer walk",
+      "farmer's walk",
+    ],
+  },
 
   // Arms (biceps = pull, triceps = push)
   {

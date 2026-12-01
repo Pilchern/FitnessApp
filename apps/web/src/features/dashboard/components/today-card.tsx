@@ -8,6 +8,8 @@ type TodayCardProps = {
   readiness: DailyReadiness;
   history: { date: string; score: number | null }[];
   call: string;
+  /** Multi-day HRV / resting HR trend line (program v2.23). */
+  trend?: string | null;
   todayItems: WeekPlanItem[];
   stepsToday: number | null;
   /** Today's logged how-you-feel rating, 1-10. */
@@ -38,6 +40,7 @@ export function TodayCard({
   readiness,
   history,
   call,
+  trend,
   todayItems,
   stepsToday,
   feelToday,
@@ -89,6 +92,7 @@ export function TodayCard({
           <p className="mt-1 text-base font-semibold leading-6 text-ink">
             {call}
           </p>
+          {trend ? <p className="mt-1 text-sm text-ink/70">{trend}</p> : null}
           {readiness.status === "insufficient" ? (
             <p className="mt-1 text-sm text-ink/60">{readiness.reason}</p>
           ) : null}

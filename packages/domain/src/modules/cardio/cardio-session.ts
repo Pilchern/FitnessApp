@@ -1,7 +1,13 @@
 import type { EntityId, IsoDate, IsoDateTime, UserId } from "../../shared/ids";
 import type { ManualOrImportedRecordSource } from "../../shared/source";
 
-export type CardioSessionKind = "zone2" | "vo2" | "recovery" | "other";
+export type CardioSessionKind =
+  | "zone2"
+  | "vo2"
+  | "recovery"
+  | "other"
+  /** Steady moderately hard ride, talking difficult (program v2.23). */
+  | "tempo";
 export type CardioSessionCompletion =
   | "planned"
   | "completed"
@@ -43,6 +49,8 @@ export type CardioSession = {
   rpe: number | null;
   /** Heart rate 1 and 2 min after the hard effort (bike test, HR recovery). */
   hrPlus1Min?: number | null;
+  /** Minutes at or above 85% of max heart rate (from the HR series). */
+  hardMinutes?: number | null;
   hrPlus2Min?: number | null;
   /** Monthly nasal-only ride: held nasal the whole ride (pass) or not. */
   nasalOnly?: boolean | null;

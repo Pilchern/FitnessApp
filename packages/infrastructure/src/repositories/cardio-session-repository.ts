@@ -23,7 +23,7 @@ const cardioSessionRowSchema = z.object({
   session_date: z.string(),
   started_at: z.string().nullable(),
   ended_at: z.string().nullable(),
-  session_kind: z.enum(["zone2", "vo2", "recovery", "other"]),
+  session_kind: z.enum(["zone2", "vo2", "recovery", "other", "tempo"]),
   planned_vs_completed: z.enum(["planned", "completed", "partial", "skipped"]),
   duration_minutes: z.number().int().nullable(),
   zone2_minutes: z.number().int().nullable(),
@@ -46,6 +46,7 @@ const cardioSessionRowSchema = z.object({
   rpe: z.number().nullable(),
   // Optional so rows read before the v2.22 migration still parse.
   hr_plus_1min: z.number().int().nullable().optional(),
+  hard_minutes: z.number().int().nullable().optional(),
   hr_plus_2min: z.number().int().nullable().optional(),
   nasal_only: z.boolean().nullable().optional(),
   nasal_minutes: z.number().int().nullable().optional(),
@@ -93,6 +94,7 @@ export function mapCardioSessionRow(row: CardioSessionRow): CardioSession {
     intervalStructure: row.interval_structure,
     rpe: row.rpe,
     hrPlus1Min: row.hr_plus_1min ?? null,
+    hardMinutes: row.hard_minutes ?? null,
     hrPlus2Min: row.hr_plus_2min ?? null,
     nasalOnly: row.nasal_only ?? null,
     nasalMinutes: row.nasal_minutes ?? null,
@@ -140,6 +142,7 @@ function toCardioSessionInsert(input: CreateCardioSessionInput) {
     rpe: input.rpe ?? null,
     // Only sent when set, so synced rides insert before the columns exist.
     ...(input.hrPlus1Min != null ? { hr_plus_1min: input.hrPlus1Min } : {}),
+    ...(input.hardMinutes != null ? { hard_minutes: input.hardMinutes } : {}),
     ...(input.hrPlus2Min != null ? { hr_plus_2min: input.hrPlus2Min } : {}),
     ...(input.nasalOnly != null ? { nasal_only: input.nasalOnly } : {}),
     ...(input.nasalMinutes != null
@@ -182,6 +185,7 @@ function toCardioSessionUpdate(input: UpdateCardioSessionInput) {
     interval_structure: input.intervalStructure,
     rpe: input.rpe,
     hr_plus_1min: input.hrPlus1Min,
+    hard_minutes: input.hardMinutes,
     hr_plus_2min: input.hrPlus2Min,
     nasal_only: input.nasalOnly,
     nasal_minutes: input.nasalMinutes,

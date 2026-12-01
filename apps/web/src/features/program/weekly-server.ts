@@ -23,6 +23,7 @@ import {
   weekAdherence,
   weekDateRange,
   weeklyHardLegSets,
+  galpinWeek,
   weeklySummaryText,
   weekStreak,
   weeklyScoreboard,
@@ -40,6 +41,8 @@ import type { AdherenceSnapshot, WeeklyReviewData } from "./types";
 
 /** Habit that counts as the daily ROM check. */
 const ROM_HABIT_PREFIX = "rom check";
+/** Habit for the office-day exercise snacks (program v2.23). */
+const SNACK_HABIT_PREFIX = "exercise snacks";
 const WAIST_LOOKBACK_DAYS = 180;
 
 function firstProgramWeek(program: TrainingProgram) {
@@ -90,6 +93,15 @@ async function loadActivity(
       )
       .map((h) => h.id),
   );
+  const snackIds = new Set(
+    habits
+      .filter(
+        (h) =>
+          h.kind === "habit" &&
+          h.name.trim().toLowerCase().startsWith(SNACK_HABIT_PREFIX),
+      )
+      .map((h) => h.id),
+  );
   // Linked lifts count once per program session, the rest once per day.
   const { liftDates, linkedLifts } = splitLoggedLifts(
     sessions.filter((s) => s.sets.length > 0),
@@ -111,6 +123,12 @@ async function loadActivity(
     romDates: new Set(
       habitLogs
         .filter((l) => l.taken && romIds.has(l.supplementId))
+        .map((l) => l.logDate),
+    ),
+    rides,
+    snackDates: new Set(
+      habitLogs
+        .filter((l) => l.taken && snackIds.has(l.supplementId))
         .map((l) => l.logDate),
     ),
   };
@@ -334,9 +352,13 @@ export async function getWeeklyReviewData(
   const info = programWeekInfo(program, range.start);
   const firstStart = weekDateRange(program.weekAnchorDate, first).start;
 
-  const { programService, recoveryService, bodyMetricService } =
-    await createCoreServices();
-  const [activity, checkins, recovery, body, checks, kneeTests] =
+  const {
+    programService,
+    recoveryService,
+    bodyMetricService,
+    dailyActivityService,
+  } = await createCoreServices();
+  const [activity, checkins, recovery, body, checks, kneeTests, daily] =
     await Promise.all([
       loadActivity(
         user.id,
@@ -361,6 +383,11 @@ export async function getWeeklyReviewData(
         addDays(firstStart, -14),
         range.end,
       ),
+      dailyActivityService.listByDateRange({
+        userId: user.id,
+        startDate: range.start,
+        endDate: range.end,
+      }),
     ]);
 
   const checkin = checkins.find((c) => c.weekStart === range.start) ?? null;
@@ -421,12 +448,28 @@ export async function getWeeklyReviewData(
   const legExercises = program.sessions
     .flatMap((s) => s.exercises)
     .filter((e) => e.blockPart === "legs");
-  const quadSets = weeklyHardLegSets(
+  const hardLegSets = weeklyHardLegSets(
     activity.sessions,
     legExerciseIndex(legExercises),
     range,
     settings.hardSetMaxRir,
-  ).quadSets;
+  );
+  const quadSets = hardLegSets.quadSets;
+  const galpin = galpinWeek({
+    dates: weekDates,
+    rides: activity.rides,
+    liftDates: new Set(
+      activity.sessions
+        .filter((s) => s.sets.length > 0)
+        .map((s) => s.sessionDate),
+    ),
+    stepsByDate: new Map(
+      daily
+        .filter((d) => d.steps != null)
+        .map((d) => [d.metricDate, d.steps as number]),
+    ),
+    snackDates: activity.snackDates,
+  });
 
   const seen = new Set<string>();
   const mainLifts = (info.block ? sessionsForBlock(program, info.block) : [])
@@ -528,6 +571,8 @@ export async function getWeeklyReviewData(
       sleepH: settings.sleepFlagBelowH,
     },
     surplusBanner: weight.surplusThrottle,
+    galpin,
+    perLeg: hardLegSets.perLeg,
     summaryText: weeklySummaryText(summaryInput),
   };
 }

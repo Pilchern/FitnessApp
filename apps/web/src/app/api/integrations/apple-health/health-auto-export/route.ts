@@ -18,7 +18,8 @@ import {
 } from "@/lib/server/services";
 import {
   ageOn,
-  loadPlannedVo2Intervals,
+  HARD_HR_FRACTION,
+  loadPlannedRideKinds,
   ZONE2_CREDIT_BY,
   maxHeartRateFor,
   MEASURED_MAX_HEART_RATE,
@@ -236,12 +237,12 @@ export async function POST(request: NextRequest) {
     .map((w) => /^(\d{4}-\d{2}-\d{2})/.exec(w.start ?? "")?.[1])
     .filter((d): d is string => d != null)
     .sort();
-  const vo2IntervalMinutesByDate =
+  const plannedRides =
     rideDates.length === 0
-      ? {}
+      ? { vo2: {}, tempo: [] }
       : await createCoreServices()
           .then(({ programService }) =>
-            loadPlannedVo2Intervals(programService, {
+            loadPlannedRideKinds(programService, {
               userId,
               startDate: rideDates[0]!,
               endDate: rideDates[rideDates.length - 1]!,
@@ -249,10 +250,14 @@ export async function POST(request: NextRequest) {
           )
           .catch((error) => {
             console.error("VO2 plan: program read failed", error);
-            return {};
+            return { vo2: {}, tempo: [] };
           });
   const mapped = mapHealthAutoExport(body, {
-    vo2IntervalMinutesByDate,
+    vo2IntervalMinutesByDate: plannedRides.vo2,
+    tempoDates: plannedRides.tempo,
+    // Hard minutes: at or above 85% of max HR (Galpin "very hard" work).
+    hardBpm:
+      maxHeartRate != null ? Math.round(maxHeartRate * HARD_HR_FRACTION) : null,
     zone2Bpm:
       settingsBand ??
       (maxHeartRate != null ? zone2HeartRateRange(maxHeartRate) : null),

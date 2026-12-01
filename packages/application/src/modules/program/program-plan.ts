@@ -36,6 +36,7 @@ import {
   SPRINT_FINISHER,
   vo2Structure,
   vo2Target,
+  tempoTarget,
   zone2Target,
   type CardioPlanSettings,
   type MonthlyRideCheck,
@@ -214,6 +215,7 @@ export const RIDE_KIND_LABEL: Record<RideKind, string> = {
   threshold_intervals: "4 x 4 min intervals",
   vo2_intervals: "VO2 max intervals",
   zone2_long: "Long Zone 2",
+  tempo: "Tempo",
 };
 
 /** Zone 2 rides: the Settings heart rate band applies. */
@@ -447,7 +449,9 @@ export function buildDayPlan(
           ? zone2Target(settings)
           : ride.kind === "vo2_intervals" && monthly !== "bike_test"
             ? vo2Target(settings)
-            : null,
+            : ride.kind === "tempo"
+              ? tempoTarget(settings)
+              : null,
         // The sprints follow the midweek Zone 2 ride whatever day it is on;
         // never on a gated or knee-off downgrade of an interval ride.
         finisher:

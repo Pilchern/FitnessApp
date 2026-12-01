@@ -2,7 +2,10 @@ import "server-only";
 
 import {
   addDays,
+  buildSymmetryRows,
+  craneRelative,
   craneTestDue,
+  isGateCleared,
   gateBoards,
   getZonedDate,
   KNEE_TEST_SOURCE,
@@ -22,6 +25,7 @@ import {
 import type { KneePageData } from "./types";
 
 const LOOKBACK_DAYS = 400;
+const LB_TO_KG = 0.45359237;
 
 export async function getKneePageData(): Promise<KneePageData> {
   const user = await requireCurrentUser();
@@ -29,17 +33,41 @@ export async function getKneePageData(): Promise<KneePageData> {
   const today = getZonedDate(profile?.timezone || "UTC")
     .toISOString()
     .slice(0, 10);
-  const { programService, strengthService } = await createCoreServices();
-  const [settingRows, tests, program, checks] = await Promise.all([
-    programService.listSettings(user.id),
-    programService.listKneeTests(
-      user.id,
-      addDays(today, -LOOKBACK_DAYS),
-      today,
-    ),
-    programService.getActiveProgram(user.id),
-    programService.listKneeChecks(user.id, addDays(today, -30), today),
-  ]);
+  const {
+    programService,
+    strengthService,
+    dexaScanService,
+    bodyMetricService,
+  } = await createCoreServices();
+  const [settingRows, tests, program, checks, scans, fitnessTests, body] =
+    await Promise.all([
+      programService.listSettings(user.id),
+      programService.listKneeTests(
+        user.id,
+        addDays(today, -LOOKBACK_DAYS),
+        today,
+      ),
+      programService.getActiveProgram(user.id),
+      programService.listKneeChecks(user.id, addDays(today, -30), today),
+      dexaScanService.list(user.id),
+      programService.listFitnessTests(
+        user.id,
+        addDays(today, -LOOKBACK_DAYS),
+        today,
+      ),
+      bodyMetricService.listByDateRange({
+        userId: user.id,
+        startDate: addDays(today, -LOOKBACK_DAYS),
+        endDate: today,
+        limit: 2000,
+      }),
+    ]);
+  const latestScan =
+    [...scans].sort((a, b) => b.scanDate.localeCompare(a.scanDate))[0] ?? null;
+  const thighs = body
+    .filter((m) => m.thighLIn != null && m.thighRIn != null)
+    .sort((a, b) => a.measuredOn.localeCompare(b.measuredOn));
+  const lastThigh = thighs[thighs.length - 1];
   const settings = programSettingsFromRows(settingRows);
   const gates = gateBoards({
     tests,
@@ -119,6 +147,28 @@ export async function getKneePageData(): Promise<KneePageData> {
       .sort((a, b) => b.date.localeCompare(a.date))
       .slice(0, 8),
     tests,
+    hopsOpen: isGateCleared(program?.gates ?? [], "hop_battery", today),
+    symmetry: buildSymmetryRows({
+      kneeTests: tests,
+      fitnessTests,
+      dexa: latestScan,
+      thighFromBody: lastThigh
+        ? {
+            date: lastThigh.measuredOn,
+            left: lastThigh.thighLIn as number,
+            right: lastThigh.thighRIn as number,
+            unit: "in",
+          }
+        : null,
+    }),
+    craneRelative: craneRelative(
+      tests,
+      body.flatMap((m) => {
+        const kg =
+          m.weightKg ?? (m.weightLb != null ? m.weightLb * LB_TO_KG : null);
+        return kg != null ? [{ date: m.measuredOn, kg }] : [];
+      }),
+    ),
     gates,
   };
 }

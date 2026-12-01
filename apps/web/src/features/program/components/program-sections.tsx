@@ -1,5 +1,9 @@
 import Link from "next/link";
-import { RIDE_KIND_LABEL } from "@fitness-app/application";
+import {
+  LEFT_LEG_VOLUME_RATIO,
+  leftLegVolume,
+  RIDE_KIND_LABEL,
+} from "@fitness-app/application";
 import type { ProgramPageData, ProgramSessionView } from "../types";
 import { MakeUpControl } from "./make-up-control";
 import {
@@ -231,6 +235,24 @@ export function ProgramMilestones({
   );
 }
 
+/** Single-leg sets L vs R this week; flags under 120% (program v2.23). */
+function LeftLegVolumeLine({
+  perLeg,
+}: {
+  perLeg: { left: number; right: number };
+}) {
+  const v = leftLegVolume(perLeg);
+  return (
+    <p className={`text-xs ${v.under ? "text-ember" : "text-ink/55"}`}>
+      Single-leg sets L {perLeg.left} / R {perLeg.right}
+      {v.pct != null ? ` = ${v.pct}%` : ""}
+      {v.under
+        ? `: left is under ${LEFT_LEG_VOLUME_RATIO * 100}% of the right. Do the extra left sets.`
+        : ` (target ${LEFT_LEG_VOLUME_RATIO * 100}%+)`}
+    </p>
+  );
+}
+
 export function ProgramProgress({
   hardSets,
   hardSetTarget,
@@ -257,6 +279,9 @@ export function ProgramProgress({
         <p className="text-xs text-ink/55">
           All hard leg sets {current?.count.total ?? 0}
         </p>
+        {current && current.count.perLeg.right > 0 ? (
+          <LeftLegVolumeLine perLeg={current.count.perLeg} />
+        ) : null}
         {hardSets.length >= 2 ? (
           <ol
             className="mt-3 flex h-20 items-end gap-1.5"

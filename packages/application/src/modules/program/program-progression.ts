@@ -703,7 +703,25 @@ export type HardSetCount = {
   byMuscle: Partial<Record<ProgramMuscle, number>>;
   /** Hard sets of exercises flagged counts_as_quad_set: the 12-16 counter. */
   quadSets: number;
+  /** Hard single-leg sets per side (sets logged with a side). */
+  perLeg: { left: number; right: number };
 };
+
+/**
+ * Left-leg volume target, program v2.23: left single-leg sets at least 120%
+ * of the right's (Galpin: about +20% weekly volume on the weaker side).
+ */
+export const LEFT_LEG_VOLUME_RATIO = 1.2;
+
+/** Left / right single-leg sets as a %, and whether it is under target. */
+export function leftLegVolume(perLeg: { left: number; right: number }) {
+  const pct =
+    perLeg.right > 0 ? Math.round((perLeg.left / perLeg.right) * 100) : null;
+  return {
+    pct,
+    under: pct != null && pct < LEFT_LEG_VOLUME_RATIO * 100,
+  };
+}
 
 /**
  * Hard leg sets between two dates (inclusive): working, rep-based sets of a
@@ -716,7 +734,12 @@ export function weeklyHardLegSets(
   range: { start: string; end: string },
   hardSetMaxRir: number = DEFAULT_PROGRAM_SETTINGS.hardSetMaxRir,
 ): HardSetCount {
-  const result: HardSetCount = { total: 0, byMuscle: {}, quadSets: 0 };
+  const result: HardSetCount = {
+    total: 0,
+    byMuscle: {},
+    quadSets: 0,
+    perLeg: { left: 0, right: 0 },
+  };
   for (const session of sessions) {
     if (session.sessionDate < range.start || session.sessionDate > range.end) {
       continue;
@@ -725,9 +748,14 @@ export function weeklyHardLegSets(
       const info = index.get(programExerciseKey(set.exerciseName));
       if (!info || info.measure !== "reps") continue;
       if (!info.primaryMuscle && !info.countsAsQuadSet) continue;
-      if (set.isWarmup || set.side === "right") continue;
+      if (set.isWarmup) continue;
       if (set.reps == null || set.reps <= 0) continue;
       if (set.rir != null && set.rir > hardSetMaxRir) continue;
+      if (set.side === "left") result.perLeg.left += 1;
+      if (set.side === "right") {
+        result.perLeg.right += 1;
+        continue;
+      }
       result.total += 1;
       if (info.countsAsQuadSet) result.quadSets += 1;
       if (info.primaryMuscle) {
