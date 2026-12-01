@@ -399,6 +399,7 @@ export function buildDayPlan(
         };
       }
       if (readiness === "knee_off" && !isZone2Ride(ride.kind)) {
+        name = GATED_RIDE_NAME;
         ride = {
           ...ride,
           kind: "zone2",
@@ -407,6 +408,7 @@ export function buildDayPlan(
         };
       }
       if (walkJogToday) {
+        if (!isZone2Ride(ride.kind)) name = GATED_RIDE_NAME;
         ride = {
           ...ride,
           kind: isZone2Ride(ride.kind) ? ride.kind : "zone2",
