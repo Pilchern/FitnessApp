@@ -205,6 +205,10 @@ describe("cardio plan in the day plan", () => {
     const planned = buildDayPlan(program, "2026-12-01", "knee_off", settings)
       .sessions[0].ride;
     expect(planned).toMatchObject({ kind: "zone2", minutesMax: 43 });
+    expect(
+      buildDayPlan(program, "2026-12-08", "knee_off", settings).sessions[0]
+        .name,
+    ).toBe("Peloton Zone 2");
   });
 
   it("rides Zone 2 while the intervals gate is closed", () => {

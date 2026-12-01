@@ -674,6 +674,7 @@ describe("day plan", () => {
     ).toBe(false);
     const thursday = buildDayPlan(p, "2026-10-29", "knee_off").sessions[0]!;
     expect(thursday.ride).toMatchObject({ kind: "zone2", structure: null });
+    expect(thursday.name).toBe("Peloton Zone 2");
     expect(
       buildDayPlan(p, "2026-10-29", "normal").sessions[0]!.ride?.kind,
     ).toBe("climb_intervals");
@@ -707,6 +708,16 @@ describe("day plan", () => {
       minutesMin: 15,
       minutesMax: 20,
     });
+  });
+
+  it("renames an interval ride that a walk-jog turns into Zone 2", () => {
+    const p = withGate(testProgram(), "jog", "2026-10-26");
+    const ride = p.sessions.find((s) => s.id === "b1-tue-ride")!;
+    ride.rideKind = "vo2_intervals";
+    ride.name = "Peloton VO2 intervals";
+    const tuesday = buildDayPlan(p, "2026-10-27", "normal").sessions[1]!;
+    expect(tuesday.ride?.kind).toBe("zone2");
+    expect(tuesday.name).toBe("Peloton Zone 2");
   });
 
   it("keeps walk-jog off unless the knee check is normal", () => {
