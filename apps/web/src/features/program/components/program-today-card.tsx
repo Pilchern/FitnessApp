@@ -345,7 +345,11 @@ export function ProgramTodayCard({
         />
       )}
 
-      <ColdPlungePanel date={today.today} done={today.coldPlunge.done} />
+      <ColdPlungePanel
+        date={today.today}
+        done={today.coldPlunge.done}
+        liftDay={today.coldPlunge.liftDay}
+      />
 
       {today.liftBreak && liftPending ? (
         <div className="rounded-2xl border border-ember/30 bg-ember/10 px-4 py-3 text-xs text-ink/80">

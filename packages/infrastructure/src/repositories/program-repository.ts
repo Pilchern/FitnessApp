@@ -95,6 +95,7 @@ const RIDE_KINDS = [
   "threshold_intervals",
   "vo2_intervals",
   "zone2_long",
+  "tempo",
 ] as const satisfies readonly RideKind[];
 
 // Typecheck fails if RideKind gains a value this list is missing; a missing

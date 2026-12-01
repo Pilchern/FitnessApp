@@ -13,6 +13,7 @@ import {
   buildTrendNotes,
   buildWeeklyWeightTrend,
   computeDailyReadiness,
+  readinessTrend,
   type ReadinessOptions,
   dexaAdjustedBodyFat,
   dexaCalibrations,
@@ -100,10 +101,10 @@ export async function getDashboardData(): Promise<DashboardData> {
       startDate: weekStart,
       endDate: weekEnd,
     }),
-    // 30-day readiness baseline before each of the last 7 days.
+    // 30-day baseline before each of the last 8 days (readiness and its trend).
     recoveryService.listByDateRange({
       userId: user.id,
-      startDate: daysAgo(37),
+      startDate: daysAgo(38),
       endDate: today,
     }),
     bodyMetricService.listByDateRange({
@@ -256,6 +257,7 @@ export async function getDashboardData(): Promise<DashboardData> {
       7,
       readinessOptions,
     ),
+    readinessTrend: readinessTrend(recovery, today).message,
     readinessCall: readinessCall(
       readiness.status === "scored" ? readiness.level : null,
       todayItems,

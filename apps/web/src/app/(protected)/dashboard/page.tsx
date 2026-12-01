@@ -96,6 +96,7 @@ export default async function DashboardPage() {
           readiness={data.readiness}
           history={data.readinessHistory}
           call={data.readinessCall}
+          trend={data.readinessTrend}
           // The program card carries Start lift / Log ride when it loads.
           todayItems={programToday ? [] : data.todayItems}
           feelToday={data.feelToday}

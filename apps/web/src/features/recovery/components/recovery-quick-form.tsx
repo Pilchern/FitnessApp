@@ -3,6 +3,10 @@
 import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 import type { RecoveryCheckin } from "@fitness-app/domain";
+import {
+  COLD_PLUNGE_LIFT_DAY,
+  isColdPlungeLiftDay,
+} from "@fitness-app/application";
 import { AuthSubmitButton } from "@/components/shared/auth-submit-button";
 import { toRecoveryFormValues } from "../helpers";
 import type { RecoveryActionState, RecoveryFormValues } from "../types";
@@ -193,6 +197,13 @@ export function RecoveryQuickForm({
           />
           Cold plunge completed
         </label>
+        {values.coldPlungeCompleted &&
+        values.checkinDate &&
+        isColdPlungeLiftDay(values.checkinDate) ? (
+          <p role="status" className="-mt-2 text-xs text-ember">
+            {COLD_PLUNGE_LIFT_DAY}
+          </p>
+        ) : null}
 
         <div>
           <button

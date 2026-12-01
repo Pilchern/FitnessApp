@@ -30,6 +30,7 @@ import {
   midRangeReps,
   suggestLoad,
   weeklyHardLegSets,
+  leftLegVolume,
   type SuggestLoadInput,
 } from "./program-progression";
 import {
@@ -813,7 +814,28 @@ describe("weekly hard leg sets and progress", () => {
     // 2 goblet + 1 left knee extension; warm-up, right leg, RIR 5, timed and
     // upper-body sets do not count; the next week is outside the range.
     // No exercise here is flagged counts_as_quad_set.
-    expect(count).toEqual({ total: 3, byMuscle: { quads: 3 }, quadSets: 0 });
+    // Per-leg: one left and one right hard set.
+    expect(count).toEqual({
+      total: 3,
+      byMuscle: { quads: 3 },
+      quadSets: 0,
+      perLeg: { left: 1, right: 1 },
+    });
+  });
+
+  it("rates left single-leg volume against 120% of the right", () => {
+    expect(leftLegVolume({ left: 36, right: 28 })).toEqual({
+      pct: 129,
+      under: false,
+    });
+    expect(leftLegVolume({ left: 10, right: 9 })).toEqual({
+      pct: 111,
+      under: true,
+    });
+    expect(leftLegVolume({ left: 3, right: 0 })).toEqual({
+      pct: null,
+      under: false,
+    });
   });
 
   it("tracks left vs right loads per session", () => {

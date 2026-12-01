@@ -1,5 +1,7 @@
 import type {
+  CraneRelative,
   GateBoard,
+  SymmetryRow,
   LegExtensionReading,
   LsiBasis,
 } from "@fitness-app/application";
@@ -46,6 +48,12 @@ export type KneePageData = {
   recent: { date: string; count: number }[];
   /** All live rows in the window, for the latest-values list. */
   tests: KneeTest[];
+  /** hop_battery gate cleared (PT): hop test entry shown. */
+  hopsOpen: boolean;
+  /** L vs R across body and function, Galpin bands (program v2.23). */
+  symmetry: SymmetryRow[];
+  /** Latest crane reading per kg of body weight. */
+  craneRelative: CraneRelative | null;
   /** Jog, plyo and return-to-sport criteria, green or red. */
   gates: GateBoard[];
 };

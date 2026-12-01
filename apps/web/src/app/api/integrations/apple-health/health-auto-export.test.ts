@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   dedupeOverlappingRides,
+  hardMinutesFromHeartRate,
   intervalOutputsFromPower,
   mapHealthAutoExport,
   mapWalkingDays,
@@ -1078,5 +1079,46 @@ describe("VO2 rides from the power series", () => {
       session_kind: "vo2",
       interval_outputs: work,
     });
+  });
+});
+
+describe("tempo rides and hard minutes (program v2.23)", () => {
+  const at = (i: number) =>
+    `2026-12-10 17:${String(i).padStart(2, "0")}:00 -0600`;
+  // 40 one-minute readings: 10 easy at 120, 25 at 150, 5 at 168.
+  const bpm = (i: number) => (i < 10 ? 120 : i < 35 ? 150 : 168);
+  const ride = {
+    id: "tempo-1",
+    name: "Indoor Cycling",
+    start: at(0),
+    end: at(40),
+    duration: 40 * 60,
+    heartRateData: Array.from({ length: 40 }, (_, i) => ({
+      date: at(i),
+      Avg: bpm(i),
+      units: "count/min",
+    })),
+  };
+
+  it("counts minutes at or above the hard threshold", () => {
+    expect(hardMinutesFromHeartRate(ride.heartRateData, 163)).toBe(5);
+    expect(hardMinutesFromHeartRate(undefined, 163)).toBeNull();
+  });
+
+  it("saves a planned tempo day's ride as tempo with hard minutes", () => {
+    const [w] = mapHealthAutoExport(
+      { data: { workouts: [ride] } },
+      { tempoDates: ["2026-12-10"], hardBpm: 163 },
+    ).workouts;
+    expect(w).toMatchObject({ session_kind: "tempo", hard_minutes: 5 });
+  });
+
+  it("stays Zone 2 on other days and without a threshold", () => {
+    const [w] = mapHealthAutoExport(
+      { data: { workouts: [ride] } },
+      { tempoDates: ["2026-12-11"] },
+    ).workouts;
+    expect(w?.session_kind).toBe("zone2");
+    expect(w).not.toHaveProperty("hard_minutes");
   });
 });

@@ -42,6 +42,12 @@ export function estimatedMaxHeartRate(age: number): number {
  */
 export const MEASURED_MAX_HEART_RATE: number | null = 192;
 
+/**
+ * Hard minutes: time at or above this share of max heart rate (Norwegian 4x4
+ * work sits at 85-95% HRmax). Program v2.23 weekly conditioning card.
+ */
+export const HARD_HR_FRACTION = 0.85;
+
 export function maxHeartRateFor(age: number): number {
   return MEASURED_MAX_HEART_RATE ?? estimatedMaxHeartRate(age);
 }

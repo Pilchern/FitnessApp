@@ -1,4 +1,11 @@
 import Link from "next/link";
+import {
+  CONDITIONING_TARGET_MINUTES,
+  GALPIN_54321,
+  HR_RECOVERY_TARGETS,
+  leftLegVolume,
+  LEFT_LEG_VOLUME_RATIO,
+} from "@fitness-app/application";
 import { PageHeader } from "@/components/shared/page-header";
 import type { WeeklyReviewData } from "../types";
 import { formatShortDate } from "../helpers";
@@ -30,6 +37,73 @@ function Row({
         {value}
       </span>
     </li>
+  );
+}
+
+/** 5-4-3-2-1, conditioning and the left-leg volume check (program v2.23). */
+function GalpinCard({ data }: { data: WeeklyReviewData }) {
+  const g = data.galpin;
+  const t = GALPIN_54321;
+  const c = g.counts;
+  const legs = leftLegVolume(data.perLeg);
+  const inProgress = data.week === data.currentWeek;
+  return (
+    <section className={card}>
+      <h2 className="font-display text-lg text-ink">Week checks</h2>
+      <p className="mt-1 text-xs text-ink/55">
+        5-4-3-2-1: active (8,000+ steps or a session), train, sweat (20+ min
+        cardio), very hard (VO2, tempo or 4+ min at 85%+ max HR), long (45+
+        min).
+      </p>
+      <ul className="mt-2 divide-y divide-ink/10">
+        <Row
+          label="5-4-3-2-1"
+          value={`${c.active}/${t.active} · ${c.train}/${t.train} · ${c.sweat}/${t.sweat} · ${c.veryHard}/${t.veryHard} · ${c.long}/${t.long}`}
+          flag={
+            !inProgress &&
+            (c.active < t.active ||
+              c.train < t.train ||
+              c.sweat < t.sweat ||
+              c.veryHard < t.veryHard ||
+              c.long < t.long)
+          }
+        />
+        <Row
+          label="Conditioning"
+          value={`${g.conditioning.minutes} / ~${CONDITIONING_TARGET_MINUTES} min`}
+          flag={
+            !inProgress && g.conditioning.minutes < CONDITIONING_TARGET_MINUTES
+          }
+        />
+        <Row
+          label="85%+ max HR"
+          value={`${g.conditioning.hardMinutes} min${g.conditioning.ridesWithoutHard > 0 ? ` (${g.conditioning.ridesWithoutHard} ride${g.conditioning.ridesWithoutHard === 1 ? "" : "s"} without HR detail)` : ""}`}
+        />
+        <Row label="Zone 2" value={`${g.conditioning.zone2Minutes} min`} />
+        {g.hrRecovery ? (
+          <Row
+            label={`HR recovery (${formatShortDate(g.hrRecovery.date)})`}
+            value={`-${fmt(g.hrRecovery.oneMin)} at 1 min · -${fmt(g.hrRecovery.twoMin)} at 2 min`}
+            flag={
+              (g.hrRecovery.oneMin != null &&
+                g.hrRecovery.oneMin < HR_RECOVERY_TARGETS.oneMin) ||
+              (g.hrRecovery.twoMin != null &&
+                g.hrRecovery.twoMin < HR_RECOVERY_TARGETS.twoMin)
+            }
+          />
+        ) : null}
+        <Row
+          label="Single-leg sets L / R"
+          value={`${data.perLeg.left} / ${data.perLeg.right}${legs.pct != null ? ` = ${legs.pct}%` : ""} (${LEFT_LEG_VOLUME_RATIO * 100}%+)`}
+          flag={legs.under}
+        />
+        <Row
+          label="Exercise snacks (office days)"
+          value={`${g.snacks.days} / ${g.snacks.officeDays} days`}
+          flag={!inProgress && g.snacks.days < g.snacks.officeDays}
+        />
+      </ul>
+    </section>
   );
 }
 
@@ -290,6 +364,8 @@ export function WeeklyReviewScreen({ data }: { data: WeeklyReviewData }) {
             ))}
           </ul>
         </section>
+
+        <GalpinCard data={data} />
 
         <section className={card}>
           <h2 className="font-display text-lg text-ink">Body, sleep</h2>

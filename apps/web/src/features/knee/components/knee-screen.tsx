@@ -11,7 +11,12 @@ import {
   latestValue,
   lsiPct,
   RIGHT_SETTLED_SPREAD_N,
+  RTS_LSI,
+  SYMMETRY_BANDS,
+  type CraneRelative,
   type SidePair,
+  type SymmetryBand,
+  type SymmetryRow,
 } from "@fitness-app/application";
 import type { KneeTest } from "@fitness-app/domain";
 import { PageHeader } from "@/components/shared/page-header";
@@ -207,6 +212,88 @@ function LegExtensionPanel({ readings }: { readings: LegExtensionReading[] }) {
   );
 }
 
+const BAND_CLASS: Record<SymmetryBand, string> = {
+  green: "bg-pine/15 text-pine",
+  yellow: "bg-amber-100 text-amber-800",
+  red: "bg-ember/15 text-ember",
+};
+
+/**
+ * Left vs right in one list (program v2.23): LSI, Galpin band and the 90%
+ * return-to-sport line, then crane force per kg of body weight.
+ */
+function SymmetryPanel({
+  rows,
+  crane,
+}: {
+  rows: SymmetryRow[];
+  crane: CraneRelative | null;
+}) {
+  const m = SYMMETRY_BANDS.morphology;
+  const f = SYMMETRY_BANDS.function;
+  return (
+    <section className={panel}>
+      <p className="text-xs font-semibold uppercase tracking-[0.22em] text-pine">
+        Left vs right
+      </p>
+      {rows.length === 0 ? (
+        <p className="mt-2 text-sm text-ink/55">No L/R readings yet.</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-ink/10 text-sm">
+          {rows.map((r) => (
+            <li key={r.key} className="flex items-center justify-between py-2">
+              <span className="mr-3 min-w-0">
+                <span className="block text-ink">
+                  {r.label}{" "}
+                  <span className="text-xs text-ink/50">
+                    {r.kind === "morphology" ? "size" : "function"} ·{" "}
+                    {formatShortDate(r.date)}
+                  </span>
+                </span>
+                <span className="block text-xs tabular-nums text-ink/60">
+                  L {r.left} / R {r.right} {r.unit} · {r.asymmetryPct}% apart
+                  {r.note ? ` · ${r.note}` : ""}
+                </span>
+              </span>
+              <span className="shrink-0 text-right">
+                <span
+                  className={`inline-block rounded-full px-3 py-1 text-xs font-semibold tabular-nums ${BAND_CLASS[r.band]}`}
+                >
+                  {r.lsi}%
+                </span>
+                <span
+                  className={`block text-[11px] ${r.meetsRts ? "text-pine" : "text-ink/50"}`}
+                >
+                  {r.meetsRts ? `✓ ${RTS_LSI}% line` : `under ${RTS_LSI}%`}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {crane ? (
+        <p className="mt-2 text-sm text-ink">
+          Crane per kg body weight: L {crane.leftNPerKg} / R {crane.rightNPerKg}{" "}
+          N/kg ({crane.weightKg} kg, {formatShortDate(crane.weightDate)}).
+          {crane.leftVsRightBestPct != null ? (
+            <span className="block text-xs text-ink/60">
+              Left is {crane.leftVsRightBestPct}% of the right&apos;s best (
+              {crane.rightBestN} N): LSI can flatter a right leg that has
+              detrained.
+            </span>
+          ) : null}
+        </p>
+      ) : null}
+      <p className="mt-2 text-xs text-ink/50">
+        LSI = L / R (timed hop R / L). Bands by gap between legs: size green
+        under {m.green}%, red over {m.red}%; function green under {f.green}%,
+        red over {f.red}%. Return to sport and cutting: {RTS_LSI}% or more on
+        quad strength and every hop, plus PT and surgeon OK.
+      </p>
+    </section>
+  );
+}
+
 function last(pairs: SidePair[]) {
   return pairs[pairs.length - 1] ?? null;
 }
@@ -271,6 +358,8 @@ export async function KneeScreen() {
           </>
         }
       />
+
+      <SymmetryPanel rows={data.symmetry} crane={data.craneRelative} />
 
       <section className={panel}>
         <p className="text-xs font-semibold uppercase tracking-[0.22em] text-pine">
@@ -360,6 +449,7 @@ export async function KneeScreen() {
             today={data.today}
             spreadLimitN={data.spreadLimitN}
             rightBests={data.rightBests}
+            hopsOpen={data.hopsOpen}
           />
         </div>
       </section>

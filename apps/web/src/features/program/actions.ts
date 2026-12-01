@@ -2,6 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import {
+  COLD_PLUNGE_LIFT_DAY,
+  isColdPlungeLiftDay,
+} from "@fitness-app/application";
 import { requireCurrentUser } from "@/lib/server/auth";
 import { parseActionError } from "@/lib/server/parse-action-error";
 import { createCoreServices } from "@/lib/server/services";
@@ -92,7 +96,9 @@ export async function logColdPlungeAction(
     await programService.saveColdPlunge({ userId: user.id, ...parsed });
     revalidateProgramViews();
     revalidatePath("/recovery");
-    return { saved: true };
+    return parsed.done && isColdPlungeLiftDay(parsed.checkinDate)
+      ? { saved: true, warning: COLD_PLUNGE_LIFT_DAY }
+      : { saved: true };
   } catch (error) {
     return parseActionError(error);
   }

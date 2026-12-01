@@ -37,6 +37,8 @@ export type AppleHealthWorkoutPayload = {
   best_20min_watts?: number;
   /** Median heart rate in the Zone 2 power band after the warm-up. */
   zone2_heart_rate?: number;
+  /** Minutes at or above 85% of max heart rate. */
+  hard_minutes?: number;
   /** VO2 rides: average watts of each work interval, in order. */
   interval_outputs?: number[];
   /** VO2 rides: "4 x 3 min work / 3 min recovery". */
@@ -219,6 +221,14 @@ export class AppleHealthWorkoutSyncOrchestrator {
               best5MinWatts: roundedOrNull(payload.best_5min_watts),
               best20MinWatts: roundedOrNull(payload.best_20min_watts),
               zone2HeartRate: roundedOrNull(payload.zone2_heart_rate),
+              ...(payload.hard_minutes != null
+                ? {
+                    hardMinutes: Math.min(
+                      Math.round(payload.hard_minutes),
+                      durationMinutesOf(payload) ?? payload.hard_minutes,
+                    ),
+                  }
+                : {}),
               ...(payload.interval_outputs?.length
                 ? {
                     intervalOutputs: payload.interval_outputs.map((w) =>

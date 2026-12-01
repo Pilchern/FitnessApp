@@ -1,5 +1,6 @@
 import type {
   FocusMetric,
+  GalpinWeek,
   LiftWeekProgress,
   ReadinessCounts,
   SleepWeek,
@@ -142,8 +143,11 @@ export type ProgramToday = {
   testWeek: { label: string | null } | null;
   /** First week of the month: retest the area furthest from its target. */
   retest: { label: string; pctOfTarget: number } | null;
-  /** Morning cold plunge (non-PT mornings), saved on the day's recovery row. */
-  coldPlunge: { done: boolean };
+  /**
+   * Morning cold plunge, saved on the day's recovery row. Program v2.23:
+   * Tue/Thu/Sat/Sun only; liftDay = Mon/Wed/Fri or a day with a logged lift.
+   */
+  coldPlunge: { done: boolean; liftDay: boolean };
   /** Days since the last lift when it is a break (5+), else null; atLeast = none in the lookback. */
   liftBreak: { days: number; atLeast: boolean } | null;
 };
@@ -195,6 +199,8 @@ export type StrengthProgramPlan = {
 export type ProgramActionState = {
   saved?: boolean;
   error?: string;
+  /** Saved, with a caution (e.g. a cold plunge logged on a lift day). */
+  warning?: string;
   fieldErrors?: Record<string, string>;
 };
 
@@ -247,5 +253,9 @@ export type WeeklyReviewData = {
     sleepH: number;
   };
   surplusBanner: boolean;
+  /** 5-4-3-2-1, conditioning minutes, HR recovery, snacks (program v2.23). */
+  galpin: GalpinWeek;
+  /** Hard single-leg sets per side this week. */
+  perLeg: { left: number; right: number };
   summaryText: string;
 };

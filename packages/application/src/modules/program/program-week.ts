@@ -190,8 +190,23 @@ export async function loadPlannedVo2Intervals(
   >,
   query: { userId: string; startDate: IsoDate; endDate: IsoDate },
 ): Promise<Record<IsoDate, number>> {
+  return (await loadPlannedRideKinds(programService, query)).vo2;
+}
+
+/**
+ * The ride importers' view of the plan, start to end inclusive: VO2 work
+ * interval minutes by date, and the dates of a planned tempo ride (shown,
+ * not downgraded to Zone 2 by a gate, knee check or walk-jog).
+ */
+export async function loadPlannedRideKinds(
+  programService: Pick<
+    ProgramService,
+    "getActiveProgram" | "listSettings" | "listKneeChecks"
+  >,
+  query: { userId: string; startDate: IsoDate; endDate: IsoDate },
+): Promise<{ vo2: Record<IsoDate, number>; tempo: IsoDate[] }> {
   const loaded = await programService.getActiveProgram(query.userId);
-  if (!loaded) return {};
+  if (!loaded) return { vo2: {}, tempo: [] };
   const [settingRows, checks] = await Promise.all([
     programService.listSettings(query.userId),
     programService.listKneeChecks(query.userId, query.startDate, query.endDate),
@@ -202,12 +217,14 @@ export async function loadPlannedVo2Intervals(
     checks,
   );
   const byDate: Record<IsoDate, number> = {};
+  const tempo: IsoDate[] = [];
   for (const date of datesBetween(query.startDate, query.endDate)) {
-    const minutes = plannedVo2IntervalMinutes(
-      buildDayPlan(program, date, statusOn(date), settings),
-      settings,
-    );
+    const plan = buildDayPlan(program, date, statusOn(date), settings);
+    const minutes = plannedVo2IntervalMinutes(plan, settings);
     if (minutes != null) byDate[date] = minutes;
+    if (plan.sessions.some((s) => s.visible && s.ride?.kind === "tempo")) {
+      tempo.push(date);
+    }
   }
-  return byDate;
+  return { vo2: byDate, tempo };
 }

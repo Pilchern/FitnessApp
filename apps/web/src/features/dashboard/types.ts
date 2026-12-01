@@ -26,6 +26,8 @@ export type DashboardData = {
   strainSleep: StrainSleep;
   readinessHistory: { date: string; score: number | null }[];
   readinessCall: string;
+  /** Multi-day HRV / resting HR trend: train, reduce or restore (v2.23). */
+  readinessTrend: string;
   todayItems: WeekPlanItem[];
   /** Today's logged how-you-feel rating, 1-10. */
   feelToday: number | null;

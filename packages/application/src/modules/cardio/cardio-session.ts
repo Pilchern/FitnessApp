@@ -47,9 +47,10 @@ type MeasuredRideFields = {
   best5MinWatts?: number | null;
   best20MinWatts?: number | null;
   zone2HeartRate?: number | null;
-  sessionKind?: "vo2";
+  sessionKind?: "vo2" | "tempo";
   intervalOutputs?: number[];
   intervalStructure?: string | null;
+  hardMinutes?: number;
 };
 
 const POWER_DERIVED_FIELDS = [
@@ -69,6 +70,7 @@ function measuredRidePatch(
     sessionKind?: string;
     intervalOutputs?: number[] | null;
     intervalStructure?: string | null;
+    hardMinutes?: number | null;
   },
 ): MeasuredRideFields | null {
   const patch: MeasuredRideFields = {};
@@ -103,10 +105,31 @@ function measuredRidePatch(
     patch.intervalStructure =
       existing.intervalStructure ?? incoming.intervalStructure ?? null;
   }
+  // Program v2.23: a planned tempo day's ride synced as Zone 2 earlier
+  // becomes tempo; hard minutes fill in from the heart rate series.
+  if (
+    incoming.sessionKind === "tempo" &&
+    existing.sessionKind === "zone2" &&
+    !existing.intervalOutputs?.length
+  ) {
+    patch.sessionKind = "tempo";
+  }
+  if (
+    incoming.hardMinutes != null &&
+    incoming.hardMinutes !== (existing.hardMinutes ?? null)
+  ) {
+    patch.hardMinutes = incoming.hardMinutes;
+  }
   return Object.keys(patch).length > 0 ? patch : null;
 }
 
-const cardioSessionKindSchema = z.enum(["zone2", "vo2", "recovery", "other"]);
+const cardioSessionKindSchema = z.enum([
+  "zone2",
+  "vo2",
+  "recovery",
+  "other",
+  "tempo",
+]);
 const cardioSessionCompletionSchema = z.enum([
   "planned",
   "completed",
@@ -146,6 +169,7 @@ const cardioSessionFields = {
   intervalStructure: optionalTrimmedStringSchema,
   rpe: z.number().min(1).max(10).nullable().optional(),
   hrPlus1Min: z.number().int().min(30).max(230).nullable().optional(),
+  hardMinutes: z.number().int().min(0).max(600).nullable().optional(),
   hrPlus2Min: z.number().int().min(30).max(230).nullable().optional(),
   nasalOnly: z.boolean().nullable().optional(),
   nasalMinutes: z.number().int().min(0).max(600).nullable().optional(),
@@ -241,6 +265,7 @@ export const updateCardioSessionSchema = withCardioSessionRules(
       intervalStructure: optionalTrimmedStringSchema,
       rpe: z.number().min(1).max(10).nullable().optional(),
       hrPlus1Min: z.number().int().min(30).max(230).nullable().optional(),
+      hardMinutes: z.number().int().min(0).max(600).nullable().optional(),
       hrPlus2Min: z.number().int().min(30).max(230).nullable().optional(),
       nasalOnly: z.boolean().nullable().optional(),
       nasalMinutes: z.number().int().min(0).max(600).nullable().optional(),
@@ -276,6 +301,7 @@ export const updateCardioSessionSchema = withCardioSessionRules(
           "intervalStructure",
           "rpe",
           "hrPlus1Min",
+          "hardMinutes",
           "hrPlus2Min",
           "nasalOnly",
           "nasalMinutes",
