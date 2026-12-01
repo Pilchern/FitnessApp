@@ -1,5 +1,7 @@
 # Nick's fitness and health plan (as of Sat 2026-10-17; v2.23 research integration 2026-12-01, section 18)
 
+**LOCKED 2026-12-01 at program v2.23 (owner decision).** No changes to this plan or the program data without Nick's explicit unlock in that session. See `CLAUDE.md` "Plan lock".
+
 Purpose: single source of truth for Claude Code working on this repo. Facts are tagged [stated] (Nick said it), [doc] (from his AI-Lab notes), [built] (exists in the app/database now), or [assumed] (a call made on 2026-10-09, change freely).
 
 ## 1. Situation

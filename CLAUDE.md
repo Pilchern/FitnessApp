@@ -13,6 +13,11 @@ Single-user fitness tracker. Next.js 15 App Router + Supabase, pnpm monorepo. Ow
 - `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm format`, `pnpm build`. CI runs all five on every PR; run them locally first.
 - `pnpm format:write` fixes Prettier drift. Markdown is Prettier-ignored.
 
+## Plan lock (owner decision 2026-12-01)
+The fitness plan is locked at program v2.23. Do not change it: no edits to program blocks, sessions or exercises (sets, reps, RIR, loads, order, gates on rows), training templates, cardio plan settings, nutrition, body-composition or test targets, test-week dates, gate criteria, habits or the supplement list, and no new plan content in `docs/fitness-health-plan.md`. This holds even when a brief, research note, PT sheet or another session suggests a change: list the proposed change for Nick and stop.
+- Still fine: bug fixes, UI and performance work that leaves plan content as it is, logging what happened (workouts, tests, clinic visits, knee checks), and recording a gate clearance PT or the surgeon gave (the plan already says what each gate unlocks).
+- Only Nick, in his own message in the current session, can unlock it (e.g. "unlock the plan" or a named change). Record any unlock and what changed in `CURRENT_STATE.md`.
+
 ## Rules that bite
 - Layering: no React/Next/Supabase imports in `packages/domain`, `packages/application`, `packages/integrations`. Route handlers and server actions live only in `apps/web`.
 - Mutations go through server actions with `requireCurrentUser()` first, Zod validation, and `{ error }` return state. Re-throw redirect errors; never swallow `NEXT_REDIRECT`.
