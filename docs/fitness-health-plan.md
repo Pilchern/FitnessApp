@@ -1,6 +1,6 @@
 # Nick's fitness and health plan (as of Sat 2026-10-17; v2.23 research integration 2026-12-01, section 18)
 
-**LOCKED 2026-12-01 at program v2.23 (owner decision).** No changes to this plan or the program data without Nick's explicit unlock in that session. See `CLAUDE.md` "Plan lock".
+**LOCKED 2026-12-01 at program v2.23 (owner decision); v2.24 walk-jog move unlocked by the owner the same day.** No changes to this plan or the program data without Nick's explicit unlock in that session. See `CLAUDE.md` "Plan lock".
 
 Purpose: single source of truth for Claude Code working on this repo. Facts are tagged [stated] (Nick said it), [doc] (from his AI-Lab notes), [built] (exists in the app/database now), or [assumed] (a call made on 2026-10-09, change freely).
 
@@ -84,6 +84,7 @@ Pre-injury baselines (resume targets after clearance, re-enter light over 2-3 we
 ## 5. Cardio
 
 - v2.23 (2026-12-01) [stated]: Tue VO2 4x4 (unchanged), **Thu tempo 35-40 min** (8 min easy, 25-30 min at 140-155 bpm, talking hard; Settings › Cardio tempo band) replacing Zone 2 45 + 6 x 20 s sprints (sprints dropped: two hard efforts the night before Friday plyos and lift), Sat long Zone 2 (unchanged). Weekly about 138 min rising to 168 as Saturday ramps [computed], over the ~120 min target [fact, Galpin]. See section 18.
+- v2.24 (2026-12-01) [stated]: walk-jog on Sunday only (plus PT days, owner expects about twice a week). A walk-jog day turns that day's interval ride into a short Zone 2 ride, so the Tuesday walk-jog was costing the week's only VO2 session and the monthly bike test. Tuesday VO2 now runs as planned.
 
 - Zone 2 target (since 2026-11-17): 130-145 bpm, hard cap 145, set in Settings › Cardio (`zone2_hr_low/high`), conversational pace. Earlier: 125-144 (65-75% of max HR 192). The power band 97-130 W (56-75% of FTP 173 W, tested 2026-05-21) is pre-injury and too high until a retest after surgeon clearance. [doc/stated]
 - Heart rate check (2026-11-22) [fact/inferred]: heart rate comes from the Apple Watch. Max HR 192 is from 2023 (189-192 on six rides that year); the 2026-05-21 FTP test reached 187, so the true max now is about 188-190 [inferred]. Resting HR median 67 (Sep), 69.5 (Oct), 71 (Nov), up with detraining. 130-145 is 68-76% of max and 49-61% of heart rate reserve, sitting on the 180-age rule (148, minus 5 on return from injury = 143). Karvonen 60-70% would put Zone 2 at 144-156, inflated by the higher resting HR; keep 130-145 [inferred]. Recalibrate from VT1 at the 2027-02 lab test. Watch zones set by hand to match: Z1 under 130, Z2 130-145, Z3 146-157, Z4 158-169, Z5 170+ (iPhone Watch app › Workout › Heart Rate Zones › Manual). The VO2 target 165 sits in Z4; 4 x 4 work at 90-95% of max is 173-182, which 3 min intervals rarely reach on wrist HR.
