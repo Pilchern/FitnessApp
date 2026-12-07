@@ -51,6 +51,7 @@ export default async function ProgramPage() {
           <ProgramGatesSummary gates={data.gates} />
           <ProgramRules
             rules={data.program.rules}
+            rehabRules={data.program.rehabRules}
             version={data.program.version}
           />
         </div>

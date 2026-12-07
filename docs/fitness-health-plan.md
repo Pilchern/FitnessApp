@@ -249,6 +249,8 @@ Scan-day protocol (repeat exactly each time):
 
 ## 18. Training research integration (program v2.23, 2026-12-01) [stated unless tagged]
 
+Program v2.25 (2026-12-06): the rehab rules live in the program notes (shown on /program, Rules); the knee-check back-off thresholds are in Settings, Knee check. See CURRENT_STATE.md 2026-12-07.
+
 Source: owner brief of 2026-12-01 (Galpin, Rusin, Gibala/Joyner, Stamatakis). Tags: [fact] from those sources, [computed] by code from live data, [inferred], [hypothesis].
 
 **Leg asymmetry is the primary objective until return to sport.**

@@ -104,6 +104,12 @@ export type ProgramToday = {
   header: ProgramHeader;
   kneeCheck: KneeCheck | null;
   kneeStatus: KneeReadinessStatus | null;
+  /** v2.25 back-off flag lines (swelling, tendon); empty when none. */
+  kneeFlags: string[];
+  tendonFlag: boolean;
+  swellingFlag: boolean;
+  /** Running minutes this program week (logged runs + checked walk-jogs). */
+  runMinutesThisWeek: number;
   sessions: ProgramSessionView[];
   hasLift: boolean;
   testDayUrl: string | null;
@@ -174,6 +180,8 @@ export type ProgramPageData = {
     testDayUrl: string | null;
     /** The program's global rules, one per line. */
     rules: string[];
+    /** "Rehab rules" from the program notes (read-only), null when none. */
+    rehabRules: { heading: string; rules: string[] } | null;
     /** Cardio fallback rules (Settings › Cardio), shown on the week. */
     cardioRules: string[];
   } | null;
@@ -230,6 +238,8 @@ export type WeeklyReviewData = {
   liftStreakWeeks: number;
   romStreakDays: number;
   readiness: ReadinessCounts;
+  /** Running minutes in the week (logged runs + checked walk-jogs). */
+  runMinutes: number;
   lifts: LiftWeekProgress[];
   quadSets: { done: number; min: number; max: number };
   weight: { sevenDayAvgLb: number | null; weekOverWeekLb: number | null };

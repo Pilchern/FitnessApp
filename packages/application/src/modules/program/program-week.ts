@@ -11,7 +11,11 @@ import {
   type PlannedSession,
 } from "./program-plan";
 import type { DatedKneeCheck, ProgramService } from "./program-service";
-import { kneeReadinessStatus } from "./knee-readiness";
+import {
+  kneeFlags,
+  kneeReadinessStatus,
+  type KneeFlags,
+} from "./knee-readiness";
 import { cardioWeekPlan } from "./cardio-plan";
 import {
   applySettingGates,
@@ -31,6 +35,8 @@ export function resolveProgram(
   program: TrainingProgram;
   settings: ProgramSettings;
   statusOn: (date: IsoDate) => KneeReadinessStatus | null;
+  /** The v2.25 back-off flags (swelling, tendon) as of each date. */
+  flagsOn: (date: IsoDate) => KneeFlags;
 } {
   const settings = programSettingsFromRows(settingRows);
   return {
@@ -41,6 +47,7 @@ export function resolveProgram(
         checks.find((c) => c.date === date) ?? null,
         settings,
       ),
+    flagsOn: (date) => kneeFlags(checks, date, settings),
   };
 }
 

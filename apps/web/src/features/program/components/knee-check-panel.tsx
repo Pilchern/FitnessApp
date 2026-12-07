@@ -152,7 +152,7 @@ export function KneeCheckPanel({
 
       <fieldset>
         <legend className="text-xs text-ink/65">
-          Pain below the kneecap (0–10)
+          Pain below the kneecap / patellar tendon (0–10)
         </legend>
         <div className="mt-1.5 grid grid-cols-6 gap-1.5">
           {Array.from({ length: 11 }, (_, n) => (

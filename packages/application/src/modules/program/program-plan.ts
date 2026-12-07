@@ -42,6 +42,7 @@ import {
   type MonthlyRideCheck,
   type RideGoals,
 } from "./cardio-plan";
+import { NO_KNEE_FLAGS, type KneeFlags } from "./knee-readiness";
 
 /** Replaces the leg block on a knee day off (length from settings). */
 export const KNEE_OFF_BLOCK = {
@@ -107,6 +108,10 @@ export type PlanContext = {
   sourceBlock: ProgramBlock | null;
   weekIndexInBlock: number;
   isDeload: boolean;
+  /** Tendon flag (knee-readiness): jump and landing work off. */
+  tendonFlag?: boolean;
+  /** Plyo sets kept, in % (swelling flag); 100 or unset = all. */
+  plyoSetsPct?: number;
 };
 
 /**
@@ -123,12 +128,20 @@ export function planExercise(
 ): PlannedExercise {
   const scheme = effectiveScheme(exercise, ctx.block, ctx.sourceBlock);
   const part = exercise.blockPart;
-  const sets = plannedSetCount(
+  const baseSets = plannedSetCount(
     scheme,
     ctx.weekIndexInBlock,
     ctx.isDeload,
     exercise.category ?? null,
   );
+  // Swelling flag: plyo volume cut (a deload already halves it).
+  const sets =
+    exercise.category === "plyo" &&
+    !ctx.isDeload &&
+    ctx.plyoSetsPct != null &&
+    ctx.plyoSetsPct < 100
+      ? Math.max(1, Math.round((baseSets * ctx.plyoSetsPct) / 100))
+      : baseSets;
   const base = {
     exercise,
     part,
@@ -173,6 +186,29 @@ export function planExercise(
       lockedReason: gateClosed
         ? `Waiting on gate: ${gateLabel(ctx.gates, closed)}`
         : "Off on a repeat-loads day",
+    };
+  }
+
+  // Tendon flag: jumps, pogos and landings ("normal only" plyos) are off;
+  // heavy slow strength stays.
+  if (
+    ctx.tendonFlag &&
+    exercise.category === "plyo" &&
+    exercise.readinessRequirement === "normal"
+  ) {
+    if (exercise.substituteName) {
+      return {
+        ...base,
+        status: "substitute",
+        name: exercise.substituteName,
+        loadKind: exercise.substituteLoadKind ?? exercise.loadKind,
+        lockedReason: null,
+      };
+    }
+    return {
+      ...base,
+      status: "readiness_hidden",
+      lockedReason: "Off: tendon pain flag",
     };
   }
 
@@ -296,7 +332,8 @@ function walkJogAllowed(
  * - a ride whose gate is closed (intervals before clearance) is not hidden:
  *   it runs as seated Zone 2 for the same minutes. Other gated sessions hide.
  * - walk-jog (jog gate cleared) cuts the same day's ride to 15-20 min, as
- *   Zone 2 (no intervals after a run).
+ *   Zone 2 (no intervals after a run); a tempo ride stays tempo, the run
+ *   standing in for its easy warm-up (v2.25 Thursday).
  * - from the cardio plan start (Settings), VO2 rides take the week's
  *   interval length and the long Zone 2 ride the week's minutes; the
  *   Thursday Zone 2 ride gets the sprint finisher once it is switched on.
@@ -310,7 +347,9 @@ export function buildDayPlan(
     ProgramSettings,
     "rideAfterWalkJogMin" | "rideAfterWalkJogMax"
   > &
+    Partial<Pick<ProgramSettings, "swellingPlyoVolumePct">> &
     CardioPlanSettings = DEFAULT_PROGRAM_SETTINGS,
+  flags: KneeFlags = NO_KNEE_FLAGS,
 ): DayPlan {
   const info = programWeekInfo(program, date);
   const block = info.block;
@@ -328,6 +367,11 @@ export function buildDayPlan(
     sourceBlock,
     weekIndexInBlock: info.weekIndexInBlock,
     isDeload: info.isDeload,
+    tendonFlag: flags.tendon != null,
+    plyoSetsPct: flags.swelling
+      ? (settings.swellingPlyoVolumePct ??
+        DEFAULT_PROGRAM_SETTINGS.swellingPlyoVolumePct)
+      : 100,
   };
 
   const todays = sessionsForBlock(program, block)
@@ -407,7 +451,21 @@ export function buildDayPlan(
           note: "Knee day off: Zone 2 instead of intervals, same minutes.",
         };
       }
-      if (walkJogToday) {
+      if (walkJogToday && ride.kind === "tempo") {
+        // v2.25 Thursday: the run replaces the 8 min easy warm-up; the
+        // tempo portion still runs.
+        ride = {
+          ...ride,
+          minutesMin: settings.rideAfterWalkJogMin,
+          minutesMax: settings.rideAfterWalkJogMax,
+          note: [
+            ride.note,
+            "Walk-jog first: it is the warm-up, then ride the tempo portion.",
+          ]
+            .filter(Boolean)
+            .join(" "),
+        };
+      } else if (walkJogToday) {
         if (!isZone2Ride(ride.kind)) name = GATED_RIDE_NAME;
         ride = {
           ...ride,

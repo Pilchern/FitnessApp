@@ -57,6 +57,9 @@ export const setCheckoffSchema = z.object({
   programSessionId: uuidSchema,
   date: isoDateSchema,
   done: z.boolean(),
+  /** Walk-jog only: minutes running and walking. */
+  runMinutes: z.number().min(0).max(600).nullable().optional(),
+  walkMinutes: z.number().min(0).max(600).nullable().optional(),
 });
 
 export type SetCheckoffInput = z.infer<typeof setCheckoffSchema>;
