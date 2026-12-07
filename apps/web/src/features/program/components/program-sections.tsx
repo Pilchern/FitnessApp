@@ -407,14 +407,30 @@ export function ProgramGatesSummary({
 /** The program's global rules (Settings › Program targets edits them). */
 export function ProgramRules({
   rules,
+  rehabRules = null,
   version,
 }: {
   rules: string[];
+  /** From the program notes; read-only here. */
+  rehabRules?: { heading: string; rules: string[] } | null;
   version: string | null;
 }) {
-  if (rules.length === 0) return null;
+  const rehab = rehabRules?.rules ?? [];
+  if (rules.length === 0 && rehab.length === 0) return null;
   return (
-    <Fold title="Rules" meta={rules.length}>
+    <Fold title="Rules" meta={rules.length + rehab.length}>
+      {rehab.length > 0 ? (
+        <div className="mb-3">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-pine">
+            {rehabRules?.heading}
+          </p>
+          <ul className="mt-1.5 list-disc space-y-1.5 pl-5 text-sm text-ink/80">
+            {rehab.map((rule) => (
+              <li key={rule}>{rule}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       <ol className="list-decimal space-y-1.5 pl-5 text-sm text-ink/80">
         {rules.map((rule) => (
           <li key={rule}>{rule}</li>

@@ -1,4 +1,5 @@
 import type { IsoDate, KneeReadinessStatus } from "@fitness-app/domain";
+import { NO_KNEE_FLAGS, type KneeFlags } from "./knee-readiness";
 import { addDays } from "./program-calendar";
 import {
   DEFAULT_PROGRAM_SETTINGS,
@@ -20,6 +21,8 @@ export type WalkJogAdvice = {
   /** Total minutes of running to aim for; null on a rest day. */
   runMinutesMin: number | null;
   runMinutesMax: number | null;
+  /** Planned walking minutes between runs (0 once continuous); null on rest. */
+  walkMinutes: number | null;
   /** "1.5 min jog / 1 min walk x 6" or "12 min continuous". */
   structure: string | null;
   reason: string;
@@ -83,6 +86,7 @@ function advice(
     stage: index,
     runMinutesMin: stage.runMinutes,
     runMinutesMax: stage.runMinutes,
+    walkMinutes: stage.walkMin * stage.rounds,
     structure: walkJogStageLabel(index),
     reason,
     resumeOn: null,
@@ -98,18 +102,50 @@ function advice(
  * - It was not normal: no running for 2 days after that check (bike
  *   instead), then one stage back (never below the first).
  * - No check since the last run: repeat its stage.
+ * - Rehab rules (v2.25), from today's knee flags: the tendon flag holds the
+ *   stage (no advance); the swelling flag sets it one stage back.
  */
 export function walkJogAdvice(input: {
   runs: WalkJogRun[];
   checks: { date: IsoDate; status: KneeReadinessStatus | null }[];
   today: IsoDate;
   settings?: WalkJogSettings;
+  flags?: KneeFlags;
+}): WalkJogAdvice {
+  const base = ladderAdvice(input);
+  const flags = input.flags ?? NO_KNEE_FLAGS;
+  const last = lastRun(input.runs, input.today);
+  if (base.action === "rest" || !last) return base;
+  const current = walkJogStageOf(last);
+  if (flags.swelling) {
+    // One stage back from the run before the swollen morning, held for the
+    // flag's days (runs during the flag do not step it back again).
+    const before = lastRun(input.runs, flags.swelling.on);
+    const back = Math.max(0, (before ? walkJogStageOf(before) : current) - 1);
+    return base.stage != null && base.stage <= back
+      ? base
+      : advice(back, "Swelling flag: one stage back.");
+  }
+  if (flags.tendon && base.stage != null && base.stage > current) {
+    return advice(current, "Tendon flag: repeat the stage, no step up.");
+  }
+  return base;
+}
+
+function lastRun(runs: WalkJogRun[], today: IsoDate): WalkJogRun | undefined {
+  return runs
+    .filter((r) => r.date < today && r.runMinutes > 0)
+    .sort((a, b) => b.date.localeCompare(a.date))[0];
+}
+
+function ladderAdvice(input: {
+  runs: WalkJogRun[];
+  checks: { date: IsoDate; status: KneeReadinessStatus | null }[];
+  today: IsoDate;
+  settings?: WalkJogSettings;
 }): WalkJogAdvice {
   const s = input.settings ?? DEFAULT_PROGRAM_SETTINGS;
-  const runs = input.runs
-    .filter((r) => r.date < input.today && r.runMinutes > 0)
-    .sort((a, b) => b.date.localeCompare(a.date));
-  const last = runs[0];
+  const last = lastRun(input.runs, input.today);
 
   if (!last) return advice(0, "First walk-jog.", "start");
 
@@ -142,6 +178,7 @@ export function walkJogAdvice(input: {
       stage: null,
       runMinutesMin: null,
       runMinutesMax: null,
+      walkMinutes: null,
       structure: null,
       reason: `Knee check not normal on ${nextCheck.date}: no running for ${s.walkJogRestDays} days, bike instead.`,
       resumeOn,
@@ -152,4 +189,29 @@ export function walkJogAdvice(input: {
     Math.max(0, current - 1),
     "Back after a non-normal knee check: one stage back.",
   );
+}
+
+/**
+ * Runs for the ladder and weekly minutes: logged cardio runs plus checked-off
+ * walk-jogs with minutes, one per date (a cardio row wins over a check-off).
+ */
+export function mergeWalkJogRuns(
+  cardio: WalkJogRun[],
+  checkoffs: WalkJogRun[],
+): WalkJogRun[] {
+  const byDate = new Map<IsoDate, WalkJogRun>();
+  for (const r of checkoffs) if (r.runMinutes > 0) byDate.set(r.date, r);
+  for (const r of cardio) if (r.runMinutes > 0) byDate.set(r.date, r);
+  return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** Running minutes from `start` to `end`, inclusive. */
+export function runMinutesBetween(
+  runs: WalkJogRun[],
+  start: IsoDate,
+  end: IsoDate,
+): number {
+  return runs
+    .filter((r) => r.date >= start && r.date <= end)
+    .reduce((sum, r) => sum + r.runMinutes, 0);
 }

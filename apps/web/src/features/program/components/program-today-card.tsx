@@ -27,6 +27,75 @@ function formatMonthDay(isoDate: string) {
   });
 }
 
+/**
+ * Walk-jog: the session's own description (ladder, pace, surface, notes),
+ * the stage to run next on the shared Sunday/Thursday ladder, and this
+ * week's run minutes. Stays up after the check so the next stage shows.
+ */
+function WalkJogDetail({
+  session,
+  advice,
+  runMinutesThisWeek,
+}: {
+  session: Pick<ProgramSessionView, "structure" | "notes" | "checkedOff">;
+  advice: WalkJogAdvice | null;
+  runMinutesThisWeek: number | null;
+}) {
+  return (
+    <div className="mt-0.5 space-y-0.5 text-xs">
+      {advice ? (
+        <p className="font-medium text-ink/80">
+          {session.checkedOff
+            ? advice.action === "rest"
+              ? "Logged. Next stage is set by the next morning's knee check."
+              : `Ran: ${advice.structure}. Next stage is set by the next morning's knee check.`
+            : walkJogLine(advice)}
+        </p>
+      ) : null}
+      {session.structure ? (
+        <p className="text-ink/60">{session.structure}</p>
+      ) : null}
+      {session.notes ? <p className="text-ink/60">{session.notes}</p> : null}
+      {runMinutesThisWeek != null ? (
+        <p className="text-ink/60">
+          This week: {Math.round(runMinutesThisWeek * 10) / 10} min run
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** Red flags (v2.25 rehab rules): who to call, always on the knee check. */
+function RedFlagCard({
+  contact,
+}: {
+  contact: { name: string; phone: string | null };
+}) {
+  return (
+    <div className="rounded-2xl border border-ember/40 bg-white px-4 py-3 text-xs leading-5 text-ink/80">
+      <p className="font-semibold text-ember">
+        Call {contact.name}:{" "}
+        {contact.phone ? (
+          <a
+            href={`tel:${contact.phone.replace(/[^\d+]/g, "")}`}
+            className="underline"
+          >
+            {contact.phone}
+          </a>
+        ) : (
+          <Link href="/settings" className="underline">
+            add number in Settings
+          </Link>
+        )}
+      </p>
+      <p className="mt-0.5">
+        Giving way, catching or locking · sudden large swelling · calf pain or
+        swelling · new sharp joint-line pain.
+      </p>
+    </div>
+  );
+}
+
 function walkJogLine(advice: WalkJogAdvice) {
   if (advice.action === "rest") {
     return `Rest from running (bike instead). Back on ${advice.resumeOn}.`;
@@ -101,6 +170,7 @@ export function ProgramSessionList({
   showExercises,
   date,
   walkJog = null,
+  runMinutesThisWeek = null,
   controls = false,
   loggedLiftId = null,
 }: {
@@ -109,6 +179,8 @@ export function ProgramSessionList({
   showExercises: boolean;
   date: string;
   walkJog?: WalkJogAdvice | null;
+  /** Today only: running minutes this program week. */
+  runMinutesThisWeek?: number | null;
   /** Show Skip on today's sessions. */
   controls?: boolean;
   loggedLiftId?: string | null;
@@ -164,6 +236,14 @@ export function ProgramSessionList({
                         sessionId={s.id}
                         date={date}
                         checked={false}
+                        run={
+                          s.type === "walk_jog"
+                            ? {
+                                runMinutes: walkJog?.runMinutesMax ?? null,
+                                walkMinutes: walkJog?.walkMinutes ?? null,
+                              }
+                            : null
+                        }
                       />
                     </span>
                   ) : null}
@@ -186,11 +266,15 @@ export function ProgramSessionList({
             {!s.visible && s.hiddenReason ? (
               <p className="text-xs text-ink/60">{s.hiddenReason}</p>
             ) : null}
+            {s.visible && s.type === "walk_jog" ? (
+              <WalkJogDetail
+                session={s}
+                advice={walkJog}
+                runMinutesThisWeek={runMinutesThisWeek}
+              />
+            ) : null}
             {s.visible && !done ? (
               <>
-                {s.type === "walk_jog" && walkJog ? (
-                  <p className="text-xs text-ink/70">{walkJogLine(walkJog)}</p>
-                ) : null}
                 {s.structure && s.type !== "walk_jog" ? (
                   <p className="text-xs text-ink/60">{s.structure}</p>
                 ) : null}
@@ -337,6 +421,16 @@ export function ProgramTodayCard({
         />
       )}
 
+      {today.kneeFlags.length > 0 ? (
+        <ul className="space-y-1 rounded-2xl border border-ember/30 bg-ember/10 px-4 py-3 text-xs leading-5 text-ink/80">
+          {today.kneeFlags.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      ) : null}
+
+      <RedFlagCard contact={today.redFlag} />
+
       {lift && isDone(lift) ? null : (
         <SorenessPanel
           date={today.today}
@@ -469,6 +563,7 @@ export function ProgramTodayCard({
         showExercises={detailed}
         date={today.today}
         walkJog={today.walkJog}
+        runMinutesThisWeek={today.runMinutesThisWeek}
         loggedLiftId={today.loggedLiftId}
         controls
       />

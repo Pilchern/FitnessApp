@@ -253,6 +253,9 @@ export type FitnessTest = {
 export type ProgramSessionCheckoff = {
   programSessionId: EntityId;
   date: IsoDate;
+  /** Walk-jog: minutes running and walking, when logged with the check. */
+  runMinutes?: number | null;
+  walkMinutes?: number | null;
 };
 
 /**

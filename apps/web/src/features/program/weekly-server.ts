@@ -13,6 +13,8 @@ import {
   latestValue,
   legExerciseIndex,
   liftWeekOverWeek,
+  mergeWalkJogRuns,
+  runMinutesBetween,
   pickWeeklyFocus,
   postOpWeek,
   programWeekInfo,
@@ -36,7 +38,7 @@ import type { TrainingProgram } from "@fitness-app/domain";
 import { requireCurrentUser } from "@/lib/server/auth";
 import { createCoreServices } from "@/lib/server/services";
 import { applyRideMakeUps, splitLoggedLifts } from "./helpers";
-import { loadProgramContext } from "./server";
+import { loadProgramContext, walkJogCheckoffRuns } from "./server";
 import type { AdherenceSnapshot, WeeklyReviewData } from "./types";
 
 /** Habit that counts as the daily ROM check. */
@@ -358,37 +360,57 @@ export async function getWeeklyReviewData(
     bodyMetricService,
     dailyActivityService,
   } = await createCoreServices();
-  const [activity, checkins, recovery, body, checks, kneeTests, daily] =
-    await Promise.all([
-      loadActivity(
-        user.id,
-        program,
-        [firstStart, addDays(range.start, -7)].sort()[0]!,
-        range.end,
-      ),
-      programService.listWeeklyCheckins(user.id, firstStart, range.start),
-      recoveryService.listByDateRange({
-        userId: user.id,
-        startDate: range.start,
-        endDate: range.end,
-      }),
-      bodyMetricService.listByDateRange({
-        userId: user.id,
-        startDate: addDays(range.end, -7 * (settings.weightRiseWeeks + 1)),
-        endDate: range.end,
-      }),
-      programService.listKneeChecks(user.id, range.start, range.end),
-      programService.listKneeTests(
-        user.id,
-        addDays(firstStart, -14),
-        range.end,
-      ),
-      dailyActivityService.listByDateRange({
-        userId: user.id,
-        startDate: range.start,
-        endDate: range.end,
-      }),
-    ]);
+  const [
+    activity,
+    checkins,
+    recovery,
+    body,
+    checks,
+    kneeTests,
+    daily,
+    checkoffs,
+  ] = await Promise.all([
+    loadActivity(
+      user.id,
+      program,
+      [firstStart, addDays(range.start, -7)].sort()[0]!,
+      range.end,
+    ),
+    programService.listWeeklyCheckins(user.id, firstStart, range.start),
+    recoveryService.listByDateRange({
+      userId: user.id,
+      startDate: range.start,
+      endDate: range.end,
+    }),
+    bodyMetricService.listByDateRange({
+      userId: user.id,
+      startDate: addDays(range.end, -7 * (settings.weightRiseWeeks + 1)),
+      endDate: range.end,
+    }),
+    programService.listKneeChecks(user.id, range.start, range.end),
+    programService.listKneeTests(user.id, addDays(firstStart, -14), range.end),
+    dailyActivityService.listByDateRange({
+      userId: user.id,
+      startDate: range.start,
+      endDate: range.end,
+    }),
+    programService.listCheckoffs(user.id, range.start, range.end),
+  ]);
+  // Logged runs plus checked-off walk-jogs, one per date.
+  const runMinutes = runMinutesBetween(
+    mergeWalkJogRuns(
+      activity.rides
+        .filter((r) => r.runMinutes != null && r.runMinutes > 0)
+        .map((r) => ({
+          date: r.sessionDate,
+          runMinutes: r.runMinutes as number,
+          walkMinutes: r.walkMinutes ?? null,
+        })),
+      walkJogCheckoffRuns(program, checkoffs),
+    ),
+    range.start,
+    range.end,
+  );
 
   const checkin = checkins.find((c) => c.weekStart === range.start) ?? null;
   // PT Tracker numbers first (synced knee_tests), the hand-typed check-in as
@@ -552,6 +574,7 @@ export async function getWeeklyReviewData(
 
   return {
     ...summaryInput,
+    runMinutes,
     currentWeek,
     firstWeek: first,
     checkin,

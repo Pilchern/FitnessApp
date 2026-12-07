@@ -3,6 +3,10 @@ import "server-only";
 import {
   isColdPlungeLiftDay,
   addDays,
+  kneeFlagLines,
+  rehabRulesFromNotes,
+  mergeWalkJogRuns,
+  runMinutesBetween,
   buildDayPlan,
   buildLiftLoggerPlan,
   countableSession,
@@ -42,6 +46,8 @@ import {
   weeklyHardLegSets,
   type DatedKneeCheck,
   type DayPlan,
+  type KneeFlags,
+  type WalkJogRun,
   type LoggerPlan,
   type PlannedExercise,
   type ProgramSettings,
@@ -299,12 +305,15 @@ export type ProgramContext = {
   today: string;
   checks: DatedKneeCheck[];
   statusOn: (date: string) => KneeReadinessStatus | null;
+  /** v2.25 back-off flags (swelling, tendon) as of a date. */
+  flagsOn: (date: string) => KneeFlags;
   outcomes: ProgramSessionOutcome[];
   sleepAverage: number | null;
   /** Left quad crane-test drop past the setting (PT Tracker); holds leg loads. */
   quadDrop: QuadDrop | null;
   templates: TrainingTemplate[];
-  runs: { date: string; runMinutes: number }[];
+  /** Logged runs and checked-off walk-jogs with minutes, one per date. */
+  runs: WalkJogRun[];
   /** Cardio rows from the run lookback, for ride goals (rideGoals). */
   rides: RideHistoryEntry[];
   /** Morning resting HR for the ride-goal hold (rideHoldReason). */
@@ -406,10 +415,11 @@ export async function loadProgramContext(
       fitnessTestLookbackStart(today),
       today,
     ),
-    // The program week holding today starts at most 6 days back.
+    // The program week holding today starts at most 6 days back; walk-jog
+    // check-offs feed the stage ladder, so they go back as far as runs.
     programService.listCheckoffs(
       user.id,
-      addDays(outcomeStart < today ? outcomeStart : today, -7),
+      addDays(outcomeStart < today ? outcomeStart : today, -RUN_LOOKBACK_DAYS),
       addDays(today, 7),
     ),
   ]);
@@ -427,7 +437,7 @@ export async function loadProgramContext(
     .filter((l) => l.sets.length > 0)
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   // Core push-ups: today's target from the latest push-up test.
-  const { program, settings, statusOn } = resolveProgram(
+  const { program, settings, statusOn, flagsOn } = resolveProgram(
     withPushupTarget(loaded, fitnessTests, today),
     settingRows,
     checks,
@@ -443,6 +453,7 @@ export async function loadProgramContext(
     today,
     checks,
     statusOn,
+    flagsOn,
     outcomes,
     sleepAverage: sleepAverageHours(
       recovery,
@@ -470,14 +481,41 @@ export async function loadProgramContext(
       checkinDate: r.checkinDate,
       restingHeartRate: r.restingHeartRate,
     })),
-    runs: rides
-      .filter((r) => r.runMinutes != null && r.runMinutes > 0)
-      .map((r) => ({
-        date: r.sessionDate,
-        runMinutes: r.runMinutes as number,
-        walkMinutes: r.walkMinutes ?? null,
-      })),
+    runs: mergeWalkJogRuns(
+      rides
+        .filter((r) => r.runMinutes != null && r.runMinutes > 0)
+        .map((r) => ({
+          date: r.sessionDate,
+          runMinutes: r.runMinutes as number,
+          walkMinutes: r.walkMinutes ?? null,
+        })),
+      walkJogCheckoffRuns(loaded, checkoffs),
+    ),
   };
+}
+
+/** Checked-off walk-jogs logged with minutes, as runs. */
+export function walkJogCheckoffRuns(
+  program: Pick<TrainingProgram, "sessions">,
+  checkoffs: ProgramSessionCheckoff[],
+): WalkJogRun[] {
+  const walkJogIds = new Set(
+    program.sessions
+      .filter((s) => s.sessionType === "walk_jog")
+      .map((s) => s.id),
+  );
+  return checkoffs
+    .filter(
+      (c) =>
+        walkJogIds.has(c.programSessionId) &&
+        c.runMinutes != null &&
+        c.runMinutes > 0,
+    )
+    .map((c) => ({
+      date: c.date,
+      runMinutes: c.runMinutes as number,
+      walkMinutes: c.walkMinutes ?? null,
+    }));
 }
 
 function buildToday(ctx: ProgramContext): {
@@ -487,8 +525,10 @@ function buildToday(ctx: ProgramContext): {
   const { program, today, settings } = ctx;
   const kneeCheck = ctx.checks.find((c) => c.date === today) ?? null;
   const kneeStatus = ctx.statusOn(today);
-  const plan = buildDayPlan(program, today, kneeStatus, settings);
+  const flags = ctx.flagsOn(today);
+  const plan = buildDayPlan(program, today, kneeStatus, settings, flags);
   const sessions = sessionViews(plan, ctx);
+  const header = headerFor(program, today);
   const streak = kneeOffStreak(
     ctx.checks.map((c) => ({ date: c.date, status: ctx.statusOn(c.date) })),
     today,
@@ -499,9 +539,17 @@ function buildToday(ctx: ProgramContext): {
     plan,
     view: {
       today,
-      header: headerFor(program, today),
+      header,
       kneeCheck,
       kneeStatus,
+      kneeFlags: kneeFlagLines(flags, settings),
+      tendonFlag: flags.tendon != null,
+      swellingFlag: flags.swelling != null,
+      runMinutesThisWeek: runMinutesBetween(
+        ctx.runs,
+        header.weekStart,
+        header.weekEnd,
+      ),
       sessions,
       hasLift: sessions.some((s) => s.type === "lift" && s.visible),
       testDayUrl: program.testDayUrl,
@@ -520,6 +568,7 @@ function buildToday(ctx: ProgramContext): {
             })),
             today,
             settings,
+            flags,
           })
         : null,
       warmUp: settings.warmUp || null,
@@ -618,7 +667,13 @@ function buildWeek(ctx: ProgramContext): ProgramWeekDay[] {
   const tomorrow = addDays(today, 1);
   const days = dates.map((date) => {
     const kneeStatus = ctx.statusOn(date);
-    const plan = buildDayPlan(program, date, kneeStatus, settings);
+    const plan = buildDayPlan(
+      program,
+      date,
+      kneeStatus,
+      settings,
+      ctx.flagsOn(date),
+    );
     return { date, kneeStatus, plan };
   });
   const todayPlan = days.find((d) => d.date === today)?.plan;
@@ -737,7 +792,13 @@ export async function getStrengthProgramPlan(
         ?.sessions.find((s) => s.id === makeUp.sessionId && s.makeUp)
     : null;
   const sourcePlan = target
-    ? buildDayPlan(ctx.program, makeUp!.date, view.kneeStatus, ctx.settings)
+    ? buildDayPlan(
+        ctx.program,
+        makeUp!.date,
+        view.kneeStatus,
+        ctx.settings,
+        ctx.flagsOn(ctx.today),
+      )
     : plan;
   const lift = target
     ? sourcePlan.sessions.find((s) => s.session.id === target.id)
@@ -813,7 +874,13 @@ export async function getLinkedLiftPlan(
     -((dayOfWeekOf(lift.sessionDate) - programSession.dayOfWeek + 7) % 7),
   );
   const readiness = ctx.statusOn(lift.sessionDate);
-  const day = buildDayPlan(ctx.program, planDate, readiness, ctx.settings);
+  const day = buildDayPlan(
+    ctx.program,
+    planDate,
+    readiness,
+    ctx.settings,
+    ctx.flagsOn(lift.sessionDate),
+  );
   const planned = day.sessions.find((s) => s.session.id === programSession.id);
   if (!planned) return null;
   const before = sessions.filter(
@@ -927,6 +994,7 @@ export async function getProgramPageData(): Promise<ProgramPageData> {
         .split("\n")
         .map((r) => r.trim())
         .filter(Boolean),
+      rehabRules: rehabRulesFromNotes(program.notes),
       cardioRules: settings.cardioRules
         .split("\n")
         .map((r) => r.trim())

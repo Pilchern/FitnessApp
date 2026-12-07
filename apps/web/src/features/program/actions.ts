@@ -104,10 +104,22 @@ export async function logColdPlungeAction(
   }
 }
 
+/** Blank or missing = null; else a number of minutes (walk-jog check-off). */
+const optionalMinutes = z.preprocess(
+  (v) => (v == null || (typeof v === "string" && v.trim() === "") ? null : v),
+  z.coerce
+    .number({ message: "Minutes must be a number." })
+    .min(0, "Minutes can't be negative.")
+    .max(600, "Minutes must be 600 or less.")
+    .nullable(),
+);
+
 const checkoffSchema = z.object({
   programSessionId: z.string().uuid(),
   date: isoDate,
   done: z.enum(["yes", "no"]).transform((v) => v === "yes"),
+  runMinutes: optionalMinutes,
+  walkMinutes: optionalMinutes,
 });
 
 /** Mark a session with no log of its own (PT HEP, core, mobs...) done, or undo. */
@@ -121,6 +133,8 @@ export async function setSessionCheckoffAction(
       programSessionId: formData.get("programSessionId"),
       date: formData.get("date"),
       done: formData.get("done"),
+      runMinutes: formData.get("runMinutes"),
+      walkMinutes: formData.get("walkMinutes"),
     });
     const { programService } = await createCoreServices();
     await programService.setCheckoff({ userId: user.id, ...parsed });

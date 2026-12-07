@@ -238,6 +238,9 @@ const kneeTestRowSchema = z.object({
 const checkoffRowSchema = z.object({
   program_session_id: z.string().uuid(),
   done_date: z.string(),
+  // numeric columns: PostgREST may send them as strings.
+  run_minutes: z.coerce.number().nullable().optional().default(null),
+  walk_minutes: z.coerce.number().nullable().optional().default(null),
 });
 
 const makeUpRowSchema = z.object({
@@ -543,7 +546,7 @@ export class SupabaseProgramRepository implements ProgramRepository {
   ): Promise<ProgramSessionCheckoff[]> {
     const response = await this.client
       .from("program_session_checkoffs")
-      .select("program_session_id, done_date")
+      .select("program_session_id, done_date, run_minutes, walk_minutes")
       .eq("user_id", userId)
       .gte("done_date", startDate)
       .lte("done_date", endDate)
@@ -555,6 +558,8 @@ export class SupabaseProgramRepository implements ProgramRepository {
       .map((row) => ({
         programSessionId: row.program_session_id,
         date: row.done_date,
+        runMinutes: row.run_minutes,
+        walkMinutes: row.walk_minutes,
       }));
   }
 
@@ -575,6 +580,8 @@ export class SupabaseProgramRepository implements ProgramRepository {
         user_id: input.userId,
         program_session_id: input.programSessionId,
         done_date: input.date,
+        run_minutes: input.runMinutes ?? null,
+        walk_minutes: input.walkMinutes ?? null,
       });
     throwOnError(response.error, "Save session check-off");
   }

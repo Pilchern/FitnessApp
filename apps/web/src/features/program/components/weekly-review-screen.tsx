@@ -340,6 +340,10 @@ export function WeeklyReviewScreen({ data }: { data: WeeklyReviewData }) {
               label="Not checked"
               value={`${data.readiness.unchecked} days`}
             />
+            <Row
+              label="Run minutes"
+              value={`${Math.round(data.runMinutes * 10) / 10} min`}
+            />
           </ul>
         </section>
 

@@ -32,6 +32,16 @@ export type ProgramSettings = {
   kneeOffBlockMinutes: number;
   orthoName: string;
   orthoPhone: string | null;
+  /** Tendon flag (v2.25): kneecap pain above this, or rising 3 days. */
+  tendonPainFlagAbove: number;
+  /** Tendon flag clears after `tendonPainClearDays` days in a row at or under this. */
+  tendonPainClearAtOrUnder: number;
+  tendonPainClearDays: number;
+  /** Swelling 1+ flag (v2.25): lasts this many days from the swollen morning. */
+  swellingFlagDays: number;
+  swellingVolumeCutPct: number;
+  /** Plyo sets kept while the swelling flag is on (50 = halved). */
+  swellingPlyoVolumePct: number;
   walkJogStartRunMin: number;
   walkJogStartWalkMin: number;
   walkJogStartRounds: number;
@@ -181,6 +191,12 @@ export const DEFAULT_PROGRAM_SETTINGS: ProgramSettings = {
   kneeOffBlockMinutes: 15,
   orthoName: "OrthoIllinois",
   orthoPhone: null,
+  tendonPainFlagAbove: 3,
+  tendonPainClearAtOrUnder: 2,
+  tendonPainClearDays: 3,
+  swellingFlagDays: 7,
+  swellingVolumeCutPct: 30,
+  swellingPlyoVolumePct: 50,
   walkJogStartRunMin: 1,
   walkJogStartWalkMin: 1,
   walkJogStartRounds: 6,
