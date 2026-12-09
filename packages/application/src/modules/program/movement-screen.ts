@@ -5,11 +5,12 @@
  * normalized to the frame (y down), plus a visibility score. Angles are taken
  * in pixel space so a non-square frame does not skew them.
  *
- * STATUS: offline tool only (tools/movement-screen). Nothing in the app reads
- * this yet. The thresholds below are a DRAFT proposal [hypothesis], not plan
- * content: the plan is locked (CLAUDE.md), and the owner has not approved a
- * movement-screen rubric. Do not wire scores from this into /program/tests or
- * any gate until he does.
+ * STATUS: protocol and limits approved by the owner 2026-12-09 (plan unlock for
+ * the movement screen protocol; see docs/fitness-health-plan.md section 18).
+ * They are plan content now: change them only with an owner unlock. Scoring
+ * runs offline (tools/movement-screen); /program/tests shows the protocol and
+ * takes the 0/1/3 by hand. The limits are still untested on real clips
+ * [hypothesis] and do not feed any gate.
  *
  * Single 2D camera limits [inferred]: joint angles carry roughly 5-10 degrees
  * of error, so every limit is set wide of the line it guards. Pain cannot be
@@ -43,8 +44,8 @@ export const LM = {
 } as const;
 type Side = "L" | "R";
 
-/** Draft limits [hypothesis]; see the file comment. */
-export const DRAFT_MOVEMENT_THRESHOLDS = {
+/** Approved limits 2026-12-09 [hypothesis until real clips]; see above. */
+export const MOVEMENT_SCREEN_THRESHOLDS = {
   minVisibility: 0.5,
   /** Share of frames that must show every point a pattern needs. */
   minUsableShare: 0.8,
@@ -77,7 +78,46 @@ export const DRAFT_MOVEMENT_THRESHOLDS = {
     maxHipSway: 0.15,
   },
 };
-export type MovementThresholds = typeof DRAFT_MOVEMENT_THRESHOLDS;
+export type MovementThresholds = typeof MOVEMENT_SCREEN_THRESHOLDS;
+
+/** Filming setup and movements (approved 2026-12-09). Shown on /program/tests. */
+export const MOVEMENT_SCREEN_PROTOCOL: {
+  setup: string[];
+  patterns: { pattern: MovementPatternKey; movement: string; film: string }[];
+  scoring: string;
+} = {
+  setup: [
+    "Phone on a tripod at hip height, about 3 m away, landscape, 60 fps if available.",
+    "Whole body plus about 30 cm of floor in frame. Same spot and light every test week.",
+    "Side views: left (operated) side to the camera. Bodyweight only.",
+    "5 reps per clip, 2 sets per pattern so the numbers can be checked for repeatability.",
+  ],
+  patterns: [
+    {
+      pattern: "squat",
+      movement: "Bodyweight squat to a knee-height box, arms forward.",
+      film: "Side and front.",
+    },
+    {
+      pattern: "hinge",
+      movement: "Bodyweight hip hinge, dowel along the back.",
+      film: "Side.",
+    },
+    {
+      pattern: "push",
+      movement: "Push-up from the toes (no kneeling).",
+      film: "Side.",
+    },
+    {
+      pattern: "pull",
+      movement:
+        "Chin-up. Reach the bar from the bench; step down with the right leg.",
+      film: "Side.",
+    },
+  ],
+  scoring:
+    "0 = pain. 1 = any check out of range. 3 = all checks in range. Squat: knee at the bottom 100° or less, torso lean no more than 15° past the shin, heel rise 3% of leg length or less, each knee drifts in 10° or less, left minus right 5° or less. Hinge: torso 45° or more forward, knee 145° or more, shin within 10° of vertical. Push: elbow 90° or less at the bottom and 160° or more at the top, shoulder-hip-ankle line 165° or more. Pull: nose at or above the hands at the top, elbow 160° or more in the hang, hip sway 15% of torso length or less.",
+};
 
 export type MovementCheck = {
   key: string;
@@ -233,7 +273,7 @@ export function kneeInDegrees(hip: Pt, knee: Pt, ankle: Pt, midX: number) {
 
 export function analyzeMovementClip(
   clip: MovementClip,
-  th: MovementThresholds = DRAFT_MOVEMENT_THRESHOLDS,
+  th: MovementThresholds = MOVEMENT_SCREEN_THRESHOLDS,
 ): MovementAnalysis {
   const { pattern, view } = clip;
   const base = { pattern, view, reps: 0, checks: [] as MovementCheck[] };
@@ -505,7 +545,7 @@ export function analyzeMovementClip(
 }
 
 /**
- * Draft 0/1/3 [hypothesis]: pain = 0; any check out of range = 1; all in = 3.
+ * 0/1/3 (approved 2026-12-09): pain = 0; any check out of range = 1; all in = 3.
  * Null when any clip could not be scored.
  */
 export function movementScore(

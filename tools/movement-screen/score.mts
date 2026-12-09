@@ -5,7 +5,7 @@
  *   node tools/movement-screen/score.mts squat side:squat_side.json front:squat_front.json
  *   node tools/movement-screen/score.mts hinge side:hinge.json --pain
  *
- * Thresholds are the DRAFT in movement-screen.ts, not an approved rubric.
+ * Limits are MOVEMENT_SCREEN_THRESHOLDS in movement-screen.ts (approved 2026-12-09).
  * Prints a report; writes nothing and touches no database.
  */
 import { readFileSync } from "node:fs";
@@ -57,5 +57,5 @@ for (const a of analyses) {
 }
 const score = movementScore(analyses, pain);
 console.log(
-  `\nDraft score: ${score ?? "not scored"}${pain ? " (pain reported)" : ""}`,
+  `\nScore: ${score ?? "not scored"}${pain ? " (pain reported)" : ""}`,
 );

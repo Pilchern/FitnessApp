@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   analyzeMovementClip,
   detectReps,
-  DRAFT_MOVEMENT_THRESHOLDS,
+  MOVEMENT_SCREEN_THRESHOLDS,
   jointAngle,
   kneeInDegrees,
   LM,
+  MOVEMENT_SCREEN_PROTOCOL,
   movementScore,
   tiltFromVertical,
   type MovementClip,
@@ -267,7 +268,7 @@ describe("analyzeMovementClip", () => {
   it("refuses clips it cannot score", () => {
     const hidden = analyzeMovementClip(
       clip("squat", "side", (d) => sideBody(20 * d, 70 * d, 30 * d, 0, 0.3)),
-      { ...DRAFT_MOVEMENT_THRESHOLDS, minVisibility: 0.95 },
+      { ...MOVEMENT_SCREEN_THRESHOLDS, minVisibility: 0.95 },
     );
     expect(hidden.unscorable).toMatch(/not clearly visible/);
     expect(movementScore([hidden], false)).toBeNull();
@@ -284,5 +285,13 @@ describe("analyzeMovementClip", () => {
   it("scores pain as 0 whatever the video shows", () => {
     const a = analyzeMovementClip(clip("squat", "side", squat(30)));
     expect(movementScore([a], true)).toBe(0);
+  });
+});
+
+describe("MOVEMENT_SCREEN_PROTOCOL", () => {
+  it("covers every pattern once", () => {
+    expect(
+      MOVEMENT_SCREEN_PROTOCOL.patterns.map((p) => p.pattern).sort(),
+    ).toEqual(["hinge", "pull", "push", "squat"]);
   });
 });
