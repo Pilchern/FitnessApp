@@ -541,7 +541,7 @@ export const TEST_WEEK_ORDER: { dayIndex: number; label: string }[] = [
   {
     dayIndex: 0,
     label:
-      "Body comp (weigh-in; DEXA if booked) + film the movement screen (hinge, push, pull, squat)",
+      "Body comp (weigh-in; DEXA if booked) + film the movement screen (hinge, push, pull, squat; protocol on Tests)",
   },
   { dayIndex: 1, label: "Grip (L and R, best of 3) + dead hang" },
   { dayIndex: 2, label: "Push-ups (max, full) + front and side planks" },

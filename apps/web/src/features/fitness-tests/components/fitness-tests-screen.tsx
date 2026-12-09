@@ -1,4 +1,7 @@
-import type { TestTone } from "@fitness-app/application";
+import {
+  MOVEMENT_SCREEN_PROTOCOL,
+  type TestTone,
+} from "@fitness-app/application";
 import { PageHeader } from "@/components/shared/page-header";
 import { formatShortDate } from "@/features/program/helpers";
 import { getFitnessTestsPageData } from "../server";
@@ -53,6 +56,32 @@ export async function FitnessTestsScreen() {
             </li>
           ))}
         </ul>
+      </section>
+
+      <section className={panel}>
+        <details>
+          <summary className="cursor-pointer font-display text-lg text-ink">
+            Movement screen protocol
+          </summary>
+          <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-ink/70">
+            {MOVEMENT_SCREEN_PROTOCOL.setup.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+          <ul className="mt-3 space-y-1 text-sm text-ink/70">
+            {MOVEMENT_SCREEN_PROTOCOL.patterns.map((p) => (
+              <li key={p.pattern}>
+                <span className="font-medium capitalize text-ink">
+                  {p.pattern}:
+                </span>{" "}
+                {p.movement} Film: {p.film}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-xs text-ink/55">
+            {MOVEMENT_SCREEN_PROTOCOL.scoring}
+          </p>
+        </details>
       </section>
 
       <section className={panel}>
