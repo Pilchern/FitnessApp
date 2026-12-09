@@ -55,6 +55,7 @@ export * from "./modules/program/gate-criteria";
 export * from "./modules/program/program-plan";
 export * from "./modules/program/cardio-plan";
 export * from "./modules/program/fitness-tests";
+export * from "./modules/program/movement-screen";
 export * from "./modules/program/soreness";
 export * from "./modules/program/cold-plunge";
 export * from "./modules/program/symmetry";

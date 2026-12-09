@@ -1,0 +1,6 @@
+# Clips and pose files are health data: keep them out of the repo.
+*.mov
+*.mp4
+*.m4v
+*.json
+*.task
