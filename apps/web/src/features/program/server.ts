@@ -44,6 +44,11 @@ import {
   walkJogAdvice,
   weekDateRange,
   weeklyHardLegSets,
+  calibrateSetTimes,
+  isPlannedToday,
+  pairingWarnings,
+  setKindLookup,
+  type SetTimeCalibration,
   type DatedKneeCheck,
   type DayPlan,
   type KneeFlags,
@@ -96,6 +101,8 @@ const PROGRESS_POINTS = 8;
 /** Knee checks loaded for the streak and walk-jog rules. */
 const CHECK_LOOKBACK_DAYS = 21;
 const RUN_LOOKBACK_DAYS = 60;
+/** Logged lifts fetched for the set-time calibration (its window is a setting, capped here). */
+const TIME_CALIBRATION_FETCH_DAYS = 60;
 /** Two crane tests at most 14 days stale need about a month of rows. */
 const KNEE_TEST_LOOKBACK_DAYS = 35;
 
@@ -150,11 +157,31 @@ function sessionViews(
     | "restingHr"
     | "checkoffs"
     | "runs"
-  >,
+  > &
+    Partial<Pick<ProgramContext, "calibration">>,
 ): ProgramSessionView[] {
   const { templates, outcomes, settings } = ctx;
   return plan.sessions.map((s) => {
-    const estimate = estimatePlannedSession(s, settings);
+    const estimate = estimatePlannedSession(
+      s,
+      settings,
+      ctx.calibration ?? null,
+    );
+    const pairing =
+      s.session.sessionType === "lift" && s.visible
+        ? pairingWarnings(
+            s.exercises
+              .filter(isPlannedToday)
+              .filter((p) => !(s.legBlockReplaced && p.part === "legs"))
+              .map((p) => ({
+                name: p.name,
+                supersetGroup: p.exercise.supersetGroup ?? null,
+                supersetOrder: p.exercise.supersetOrder ?? null,
+                loadKind: p.loadKind,
+                station: p.exercise.station ?? null,
+              })),
+          )
+        : [];
     const outcome = outcomes.find(
       (o) => o.programSessionId === s.session.id && o.date === plan.date,
     );
@@ -186,6 +213,8 @@ function sessionViews(
         templates.find((t) => t.id === s.session.upperTemplateId)?.name ?? null,
       estimatedMinutes: estimate?.minutes ?? null,
       overBudget: estimate?.overBudget ?? false,
+      estimateCalibrated: estimate?.calibrated ?? false,
+      pairingWarnings: pairing,
       outcome: outcome
         ? { outcome: outcome.outcome, reason: outcome.reason }
         : null,
@@ -305,7 +334,7 @@ export type ProgramContext = {
   today: string;
   checks: DatedKneeCheck[];
   statusOn: (date: string) => KneeReadinessStatus | null;
-  /** v2.25 back-off flags (swelling, tendon) as of a date. */
+  /** Back-off flags (swelling, tendon, rising pain) as of a date. */
   flagsOn: (date: string) => KneeFlags;
   outcomes: ProgramSessionOutcome[];
   sleepAverage: number | null;
@@ -342,6 +371,8 @@ export type ProgramContext = {
   coldPlungeToday: boolean;
   /** Days since the last logged lift before today; null when none in the lookback. */
   daysSinceLastLift: number | null;
+  /** Seconds per logged set from recent tick times; null = Settings budget. */
+  calibration: SetTimeCalibration | null;
 };
 
 /** Everything the program screens share; null without an active program. */
@@ -398,10 +429,11 @@ export async function loadProgramContext(
       startDate: addDays(today, -RUN_LOOKBACK_DAYS),
       endDate: today,
     }),
-    // The program week holding today starts at most 6 days back.
+    // The program week holding today starts at most 6 days back; the
+    // set-time calibration reads further.
     strengthService.listByDateRange({
       userId: user.id,
-      startDate: addDays(outcomeStart < today ? outcomeStart : today, -7),
+      startDate: addDays(today, -TIME_CALIBRATION_FETCH_DAYS),
       endDate: today,
     }),
     programService.listKneeTests(
@@ -433,8 +465,9 @@ export async function loadProgramContext(
       )
       .map((r) => r.sessionDate),
   );
+  const liftStart = addDays(outcomeStart < today ? outcomeStart : today, -7);
   const logged = lifts
-    .filter((l) => l.sets.length > 0)
+    .filter((l) => l.sets.length > 0 && l.sessionDate >= liftStart)
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   // Core push-ups: today's target from the latest push-up test.
   const { program, settings, statusOn, flagsOn } = resolveProgram(
@@ -461,6 +494,12 @@ export async function loadProgramContext(
       settings.sleepAverageNights,
     ),
     quadDrop: leftQuadDrop(kneeTests, today, settings.quadDropHoldN),
+    calibration: calibrateSetTimes(
+      lifts,
+      setKindLookup(program.sessions),
+      today,
+      settings,
+    ),
     templates,
     liftDates,
     linkedLifts,
@@ -576,6 +615,10 @@ function buildToday(ctx: ProgramContext): {
         settings.sessionGaitDrillMinutes > 0
           ? settings.gaitDrill || null
           : null,
+      warmUpMinutes: settings.sessionWarmUpMinutes,
+      gaitDrillMinutes: settings.sessionGaitDrillMinutes,
+      warmUpCheckoff: warmUpCheckoff(sessions),
+      liftTargetMinutes: settings.liftSessionTargetMinutes,
       // The lift linked to today's lift session first, else today's unlinked one.
       makeUps: todayMakeUps(week),
       loggedLiftId:
@@ -604,6 +647,20 @@ function buildToday(ctx: ProgramContext): {
             : null,
     },
   };
+}
+
+/**
+ * The warm-up's check-off is today's PT HEP (morning) row: the warm-up does
+ * the same five drills when they were not done in the morning, so one tick
+ * covers both, from either place.
+ */
+function warmUpCheckoff(
+  sessions: ProgramSessionView[],
+): { sessionId: string; checked: boolean } | null {
+  const hep = sessions.find(
+    (s) => s.visible && s.checkable && /^pt hep\b/i.test(s.name),
+  );
+  return hep ? { sessionId: hep.id, checked: hep.checkedOff } : null;
 }
 
 /** Days since the most recent lift logged before today (null when none in range). */
@@ -821,6 +878,7 @@ export async function getStrengthProgramPlan(
           upper: upperFor(ctx.templates, lift.session.upperTemplateId),
           sleepAverageHours: ctx.sleepAverage,
           quadDrop: ctx.quadDrop,
+          painRising: ctx.flagsOn(ctx.today).painRising != null,
           settings: ctx.settings,
         });
   return {
@@ -896,6 +954,7 @@ export async function getLinkedLiftPlan(
     upper: upperFor(ctx.templates, programSession.upperTemplateId),
     sleepAverageHours: ctx.sleepAverage,
     quadDrop: ctx.quadDrop,
+    painRising: ctx.flagsOn(lift.sessionDate).painRising != null,
     settings: ctx.settings,
   });
 }

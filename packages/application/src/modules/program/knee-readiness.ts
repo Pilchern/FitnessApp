@@ -80,18 +80,28 @@ export function kneeOffStreak(
  *   the week's volume (~30%) and keep `swellingPlyoVolumePct` of plyo sets.
  *   Lifting is not blocked; that morning is a knee day off anyway.
  * - tendon: patellar tendon pain (the "pain below the kneecap" tap; with a
- *   BTB graft that is the tendon) above `tendonPainFlagAbove`, or three
- *   rising mornings in a row ending above `tendonPainClearAtOrUnder`. Jump
- *   and landing work is off; heavy slow strength stays. It clears after
+ *   BTB graft that is the tendon) above `tendonPainFlagAbove`. Jump and
+ *   landing work is off; heavy slow strength stays. It clears after
  *   `tendonPainClearDays` mornings in a row at or under the clear level; a
  *   day without a check restarts that count.
+ * - painRising (v2.26, replaces v2.25's "rising 3 days" tendon path): pain
+ *   above or below the kneecap rising `painRisingDays` mornings in a row,
+ *   ending above `tendonPainClearAtOrUnder`. Leg loads hold and plyo sets
+ *   drop to `painRisingPlyoVolumePct`; slow heavy strength stays. It clears
+ *   the same way as the tendon flag, with both sites at or under the clear
+ *   level (no above-kneecap answer counts as clear).
  */
 export type KneeFlags = {
   swelling: { on: IsoDate; until: IsoDate } | null;
-  tendon: { since: IsoDate; reason: "above" | "rising" } | null;
+  tendon: { since: IsoDate; reason: "above" } | null;
+  painRising?: { since: IsoDate; sites: ("above" | "below")[] } | null;
 };
 
-export const NO_KNEE_FLAGS: KneeFlags = { swelling: null, tendon: null };
+export const NO_KNEE_FLAGS: KneeFlags = {
+  swelling: null,
+  tendon: null,
+  painRising: null,
+};
 
 type FlagSettings = Pick<
   ProgramSettings,
@@ -99,10 +109,12 @@ type FlagSettings = Pick<
   | "tendonPainClearAtOrUnder"
   | "tendonPainClearDays"
   | "swellingFlagDays"
->;
+> &
+  Partial<Pick<ProgramSettings, "painRisingDays">>;
 
 export function kneeFlags(
-  checks: (Pick<KneeCheck, "swelling" | "graftPain"> & { date: IsoDate })[],
+  checks: (Pick<KneeCheck, "swelling" | "graftPain"> &
+    Partial<Pick<KneeCheck, "painAbove">> & { date: IsoDate })[],
   date: IsoDate,
   settings: FlagSettings = DEFAULT_PROGRAM_SETTINGS,
 ): KneeFlags {
@@ -124,40 +136,72 @@ export function kneeFlags(
       .filter((c) => c.graftPain != null)
       .map((c) => [c.date, c.graftPain as number]),
   );
+  const above = new Map(
+    past
+      .filter((c) => c.painAbove != null)
+      .map((c) => [c.date, c.painAbove as number]),
+  );
+  const clearAt = settings.tendonPainClearAtOrUnder;
+  const risingDays = Math.max(
+    2,
+    settings.painRisingDays ?? DEFAULT_PROGRAM_SETTINGS.painRisingDays,
+  );
+  const rising = (series: Map<IsoDate, number>, day: IsoDate) => {
+    const values: number[] = [];
+    for (let i = risingDays - 1; i >= 0; i -= 1) {
+      const v = series.get(addDays(day, -i));
+      if (v == null) return false;
+      values.push(v);
+    }
+    return (
+      values.every((v, i) => i === 0 || values[i - 1]! < v) &&
+      values[values.length - 1]! > clearAt
+    );
+  };
+
   let tendon: KneeFlags["tendon"] = null;
+  let painRising: KneeFlags["painRising"] = null;
   let clearRun = 0;
+  let risingClearRun = 0;
   const first = past[0]?.date;
   for (let day = first ?? date; first && day <= date; day = addDays(day, 1)) {
     const v = pain.get(day);
+    const checked = pain.has(day) || above.has(day);
+    if (painRising == null) {
+      const sites: ("above" | "below")[] = [];
+      if (rising(above, day)) sites.push("above");
+      if (rising(pain, day)) sites.push("below");
+      if (sites.length > 0) {
+        painRising = { since: day, sites };
+        risingClearRun = 0;
+      }
+    } else if (checked) {
+      const a = above.get(day);
+      const clear = v != null && v <= clearAt && (a == null || a <= clearAt);
+      risingClearRun = clear ? risingClearRun + 1 : 0;
+      if (risingClearRun >= settings.tendonPainClearDays) {
+        painRising = null;
+        risingClearRun = 0;
+      }
+    } else {
+      risingClearRun = 0;
+    }
+
     if (tendon == null) {
       if (v == null) continue;
-      const a = pain.get(addDays(day, -2));
-      const b = pain.get(addDays(day, -1));
       if (v > settings.tendonPainFlagAbove) {
         tendon = { since: day, reason: "above" };
-      } else if (
-        a != null &&
-        b != null &&
-        a < b &&
-        b < v &&
-        v > settings.tendonPainClearAtOrUnder
-      ) {
-        tendon = { since: day, reason: "rising" };
       }
       clearRun = 0;
       continue;
     }
-    if (v != null && v > settings.tendonPainFlagAbove) {
-      tendon = { since: tendon.since, reason: "above" };
-    }
-    clearRun =
-      v != null && v <= settings.tendonPainClearAtOrUnder ? clearRun + 1 : 0;
+    clearRun = v != null && v <= clearAt ? clearRun + 1 : 0;
     if (clearRun >= settings.tendonPainClearDays) {
       tendon = null;
       clearRun = 0;
     }
   }
-  return { swelling, tendon };
+  return { swelling, tendon, painRising };
 }
 
 /** One line per active flag, for the knee check card and the today card. */
@@ -169,7 +213,10 @@ export function kneeFlagLines(
     | "swellingPlyoVolumePct"
     | "tendonPainClearAtOrUnder"
     | "tendonPainClearDays"
-  > = DEFAULT_PROGRAM_SETTINGS,
+  > &
+    Partial<
+      Pick<ProgramSettings, "painRisingDays" | "painRisingPlyoVolumePct">
+    > = DEFAULT_PROGRAM_SETTINGS,
 ): string[] {
   const lines: string[] = [];
   if (flags.swelling) {
@@ -179,7 +226,20 @@ export function kneeFlagLines(
   }
   if (flags.tendon) {
     lines.push(
-      `Tendon flag${flags.tendon.reason === "rising" ? " (pain rising 3 days)" : ""}: jumps, pogos and landings off; heavy slow strength stays. Clears after ${settings.tendonPainClearDays} mornings in a row at ${settings.tendonPainClearAtOrUnder} or under.`,
+      `Tendon flag: jumps, pogos and landings off; heavy slow strength stays. Clears after ${settings.tendonPainClearDays} mornings in a row at ${settings.tendonPainClearAtOrUnder} or under.`,
+    );
+  }
+  if (flags.painRising) {
+    const where = flags.painRising.sites
+      .map((s) => (s === "above" ? "above" : "below"))
+      .join(" and ");
+    const days =
+      settings.painRisingDays ?? DEFAULT_PROGRAM_SETTINGS.painRisingDays;
+    const pct =
+      settings.painRisingPlyoVolumePct ??
+      DEFAULT_PROGRAM_SETTINGS.painRisingPlyoVolumePct;
+    lines.push(
+      `Knee pain rising ${days} mornings (${where} the kneecap): leg loads hold, jump sets at ${pct}%; slow heavy strength stays. Clears after ${settings.tendonPainClearDays} mornings in a row at ${settings.tendonPainClearAtOrUnder} or under.`,
     );
   }
   return lines;

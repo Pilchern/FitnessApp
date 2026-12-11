@@ -182,6 +182,10 @@ export type ProgressionSet = {
   isWarmup?: boolean;
   side?: "left" | "right" | null;
   durationSeconds?: number | null;
+  /** v2.26: knee pain during the set, 0-10. */
+  painDuring?: number | null;
+  /** v2.26: the load was held on purpose for knee pain. */
+  loadHeldReason?: "knee_pain" | null;
 };
 
 /** Working sets that drive progression: per-leg lifts go off the LEFT leg. */
@@ -305,6 +309,8 @@ export type LoadSuggestion = {
   /** True when an increase was earned but a rule held it back. */
   held: boolean;
   reason: string;
+  /** v2.26: the hold came from a knee pain rule (not a stall). */
+  heldFor?: "knee_pain" | null;
 };
 
 export type SuggestLoadInput = {
@@ -330,8 +336,35 @@ export type SuggestLoadInput = {
   quadDrop?: QuadDrop | null;
   /** "legs" lets barbell lifts under the fast-step ceiling jump by the larger step. */
   part?: "legs" | "upper";
+  /** v2.26 rising-pain knee flag is on today; holds leg loads. */
+  painRising?: boolean;
   settings?: ProgramSettings;
 };
+
+/**
+ * v2.26 knee pain hold, or null: pain during any set of this exercise last
+ * session above `painSetHoldAbove`, or (leg work) the rising-pain flag.
+ */
+export function kneePainLock(
+  input: Pick<
+    SuggestLoadInput,
+    "lastSets" | "painRising" | "part" | "settings"
+  >,
+): string | null {
+  const settings = input.settings ?? DEFAULT_PROGRAM_SETTINGS;
+  const pains = input.lastSets
+    .filter((s) => !s.isWarmup)
+    .map((s) => s.painDuring)
+    .filter((p): p is number => p != null);
+  const worst = pains.length > 0 ? Math.max(...pains) : null;
+  if (worst != null && worst > settings.painSetHoldAbove) {
+    return `Held for knee pain: ${worst}/10 during a set last time (over ${settings.painSetHoldAbove}). Repeat the load.`;
+  }
+  if (input.painRising && input.part === "legs") {
+    return `Held for knee pain: morning pain rising ${settings.painRisingDays} days. Repeat the load.`;
+  }
+  return null;
+}
 
 /**
  * Average hours asleep over the `nights` check-ins ending on `today`
@@ -366,7 +399,8 @@ export function progressionLock(
   input: Pick<
     SuggestLoadInput,
     "readiness" | "isDeload" | "sleepAverageHours" | "quadDrop" | "settings"
-  >,
+  > &
+    Partial<Pick<SuggestLoadInput, "lastSets" | "painRising" | "part">>,
 ): string | null {
   const settings = input.settings ?? DEFAULT_PROGRAM_SETTINGS;
   if (input.readiness !== "normal") {
@@ -374,6 +408,8 @@ export function progressionLock(
       ? "Do the knee check first."
       : "Knee check not normal: repeat last loads.";
   }
+  const pain = kneePainLock({ ...input, lastSets: input.lastSets ?? [] });
+  if (pain) return pain;
   if (input.isDeload) return "Deload week: no load increase.";
   if (
     input.sleepAverageHours != null &&
@@ -407,6 +443,18 @@ export const FIND_LOAD_REASON =
  * history: "Find load".
  */
 export function suggestLoad(input: SuggestLoadInput): LoadSuggestion {
+  const result = suggestLoadFromHistory(input);
+  if (result.kind === "start") return result;
+  // v2.26: a knee pain hold always shows, earned or not, and is tagged so
+  // the weekly review keeps it apart from true stalls.
+  const pain = kneePainLock(input);
+  if (pain && progressionLock(input) === pain) {
+    return { ...result, held: true, heldFor: "knee_pain", reason: pain };
+  }
+  return result;
+}
+
+function suggestLoadFromHistory(input: SuggestLoadInput): LoadSuggestion {
   const settings = input.settings ?? DEFAULT_PROGRAM_SETTINGS;
   const working = progressionSets(input.lastSets);
   if (working.length === 0) {

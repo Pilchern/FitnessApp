@@ -183,6 +183,12 @@ const exerciseRowSchema = z.object({
   left_extra_sets: num.optional().default(null),
   // Optional so rows read before the v2.22 migration still parse.
   rest_seconds_min: num.optional().default(null),
+  // Optional so rows read before the v2.26 migration still parse.
+  station: z
+    .enum(["bench", "leg_attachment", "rack", "floor", "standing"])
+    .nullable()
+    .optional()
+    .default(null),
   notes: z.string().nullable(),
 });
 
@@ -254,6 +260,9 @@ const kneeRowSchema = z.object({
   knee_swelling: z.enum(["none", "trace", "1+", "2+"]).nullable(),
   knee_graft_pain: num,
   knee_extension_full: z.boolean().nullable(),
+  knee_pain_above: num.optional().default(null),
+  knee_pain_at: num.optional().default(null),
+  knee_pain_worse: z.boolean().nullable().optional().default(null),
 });
 
 function mapBlock(row: z.infer<typeof blockRowSchema>): ProgramBlock {
@@ -312,6 +321,7 @@ function mapExercise(row: z.infer<typeof exerciseRowSchema>): ProgramExercise {
     supersetGroup: row.superset_group,
     supersetOrder: row.superset_order,
     restSecondsMin: row.rest_seconds_min ?? null,
+    station: row.station ?? null,
     notes: row.notes,
   };
 }
@@ -499,7 +509,7 @@ export class SupabaseProgramRepository implements ProgramRepository {
     const response = await this.client
       .from("recovery_checkins")
       .select(
-        "checkin_date, knee_swelling, knee_graft_pain, knee_extension_full",
+        "checkin_date, knee_swelling, knee_graft_pain, knee_extension_full, knee_pain_above, knee_pain_at, knee_pain_worse",
       )
       .eq("user_id", userId)
       .gte("checkin_date", startDate)
@@ -516,6 +526,9 @@ export class SupabaseProgramRepository implements ProgramRepository {
         swelling: row.knee_swelling as KneeSwelling | null,
         graftPain: row.knee_graft_pain,
         extensionFull: row.knee_extension_full,
+        painAbove: row.knee_pain_above,
+        painAt: row.knee_pain_at,
+        painWorse: row.knee_pain_worse,
       }));
   }
 
@@ -524,6 +537,14 @@ export class SupabaseProgramRepository implements ProgramRepository {
       knee_swelling: input.swelling,
       knee_graft_pain: input.graftPain,
       knee_extension_full: input.extensionFull,
+      // Only written when answered, so an older form keeps what is stored.
+      ...(input.painAbove !== undefined
+        ? { knee_pain_above: input.painAbove }
+        : {}),
+      ...(input.painAt !== undefined ? { knee_pain_at: input.painAt } : {}),
+      ...(input.painWorse !== undefined
+        ? { knee_pain_worse: input.painWorse }
+        : {}),
     });
   }
 
@@ -590,7 +611,7 @@ export class SupabaseProgramRepository implements ProgramRepository {
   private async saveRecoveryColumns(
     userId: string,
     checkinDate: string,
-    columns: Record<string, string | number | boolean>,
+    columns: Record<string, string | number | boolean | null>,
   ) {
     const input = { userId, checkinDate };
     const existing = await this.client

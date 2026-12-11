@@ -20,6 +20,12 @@ const parsedStrengthSetSchema = z.object({
   ),
   /** When the set was ticked; absent on sets never ticked. */
   completedAt: z.string().datetime({ offset: true }).nullable().optional(),
+  /** v2.26: knee pain during the set (leg work), blank = not asked. */
+  painDuring: parseOptionalNumber(z.number().int().min(0).max(10), "Pain"),
+  loadHeldReason: z.preprocess(
+    (value) => (value === "" ? null : value),
+    z.enum(["knee_pain"]).nullable().optional(),
+  ),
   notes: optionalString,
 });
 

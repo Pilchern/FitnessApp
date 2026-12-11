@@ -20,6 +20,10 @@ export type StrengthExerciseSet = {
   peakForceNewtons?: number | null;
   /** When the set was ticked off in the logger; null for older or unticked sets. */
   completedAt?: IsoDateTime | null;
+  /** v2.26: knee pain during the set, 0-10 (leg work, optional). */
+  painDuring?: number | null;
+  /** v2.26: why the load was held on purpose; the engine reads it. */
+  loadHeldReason?: "knee_pain" | null;
   notes: string | null;
   createdAt: IsoDateTime;
   updatedAt: IsoDateTime;

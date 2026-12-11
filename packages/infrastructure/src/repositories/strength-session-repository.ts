@@ -62,6 +62,8 @@ const strengthSetRowSchema = z.object({
   side: z.enum(["left", "right"]).nullable().optional(),
   peak_force_newtons: z.number().nullable().optional(),
   completed_at: z.string().nullable().optional(),
+  pain_during: z.number().nullable().optional(),
+  load_held_reason: z.enum(["knee_pain"]).nullable().optional(),
   notes: z.string().nullable(),
   created_at: z.string(),
   updated_at: z.string(),
@@ -88,6 +90,8 @@ function mapStrengthSetRow(row: StrengthSetRow): StrengthExerciseSet {
     side: row.side ?? null,
     peakForceNewtons: row.peak_force_newtons ?? null,
     completedAt: row.completed_at ?? null,
+    painDuring: row.pain_during ?? null,
+    loadHeldReason: row.load_held_reason ?? null,
     notes: row.notes,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -184,6 +188,8 @@ function toStrengthSetInsert(
       ? { peak_force_newtons: input.peakForceNewtons }
       : {}),
     ...(input.completedAt ? { completed_at: input.completedAt } : {}),
+    ...(input.painDuring != null ? { pain_during: input.painDuring } : {}),
+    ...(input.loadHeldReason ? { load_held_reason: input.loadHeldReason } : {}),
     notes: input.notes ?? null,
   };
 }

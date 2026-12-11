@@ -75,6 +75,8 @@ function buildStrengthPayload(userId: string, formData: FormData) {
       side: set.side ?? null,
       peakForceNewtons: set.peakForceNewtons,
       completedAt: set.completedAt ?? null,
+      painDuring: set.painDuring ?? null,
+      loadHeldReason: set.loadHeldReason ?? null,
       notes: set.notes || null,
     })),
   };

@@ -42,6 +42,12 @@ export type ProgramSettings = {
   swellingVolumeCutPct: number;
   /** Plyo sets kept while the swelling flag is on (50 = halved). */
   swellingPlyoVolumePct: number;
+  /** v2.26: hold a leg lift when last session's set pain went above this. */
+  painSetHoldAbove: number;
+  /** v2.26: morning pain rising this many days in a row raises the flag. */
+  painRisingDays: number;
+  /** v2.26: plyo sets kept while the rising-pain flag is on. */
+  painRisingPlyoVolumePct: number;
   walkJogStartRunMin: number;
   walkJogStartWalkMin: number;
   walkJogStartRounds: number;
@@ -97,6 +103,12 @@ export type ProgramSettings = {
   restAccessorySeconds: number;
   restPlyoSeconds: number;
   liftSessionMaxMinutes: number;
+  /** v2.26: warn when a lift day projects past this (hard stop is the max). */
+  liftSessionTargetMinutes: number;
+  /** v2.26: calibrate set times from this many days of logged sets. */
+  timeCalibrationDays: number;
+  /** v2.26: fewest clean sessions before the calibration replaces the budget. */
+  timeCalibrationMinSessions: number;
   /** New block: last block's top load x this, once per step down in reps. */
   newBlockLoadMultiplier: number;
   /** 1 = add lateral raise 3 x 15-20 to Wednesday's A pair (program seed). */
@@ -197,6 +209,9 @@ export const DEFAULT_PROGRAM_SETTINGS: ProgramSettings = {
   swellingFlagDays: 7,
   swellingVolumeCutPct: 30,
   swellingPlyoVolumePct: 50,
+  painSetHoldAbove: 3,
+  painRisingDays: 3,
+  painRisingPlyoVolumePct: 50,
   walkJogStartRunMin: 1,
   walkJogStartWalkMin: 1,
   walkJogStartRounds: 6,
@@ -244,6 +259,9 @@ export const DEFAULT_PROGRAM_SETTINGS: ProgramSettings = {
   restAccessorySeconds: 60,
   restPlyoSeconds: 60,
   liftSessionMaxMinutes: 60,
+  liftSessionTargetMinutes: 85,
+  timeCalibrationDays: 42,
+  timeCalibrationMinSessions: 4,
   newBlockLoadMultiplier: 1.1,
   shoulderEmphasis: 0,
   gaitDrill: DEFAULT_GAIT_DRILL,

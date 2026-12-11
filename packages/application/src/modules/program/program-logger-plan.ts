@@ -59,6 +59,8 @@ export type LoggerPlanExercise = {
   /** Floor on rest between sets (s); null = the Settings rest. */
   restSecondsMin?: number | null;
   category?: ProgramExerciseCategory | null;
+  /** legs: knee work, so the logger offers the optional pain-during-set field. */
+  part?: "legs" | "upper";
   /**
    * Program rows: the exercise's own name and its substitute's, so a set
    * logged under either counts for this row.
@@ -99,6 +101,8 @@ export function lastSetsByExercise(
           side: set.side ?? null,
           durationSeconds: set.durationSeconds ?? null,
           peakForceNewtons: set.peakForceNewtons ?? null,
+          painDuring: set.painDuring ?? null,
+          loadHeldReason: set.loadHeldReason ?? null,
         },
       ]);
     }
@@ -203,6 +207,8 @@ export type BuildLiftPlanInput = {
   sleepAverageHours?: number | null;
   /** Left quad crane-test drop past the setting: holds every leg increase. */
   quadDrop?: QuadDrop | null;
+  /** v2.26 rising-pain knee flag on today: holds every leg load. */
+  painRising?: boolean;
   settings?: ProgramSettings;
 };
 
@@ -240,6 +246,7 @@ function programRow(
     supersetOrder: p.exercise.supersetOrder ?? null,
     restSecondsMin: p.exercise.restSecondsMin ?? null,
     category: p.exercise.category ?? null,
+    part: p.part,
     aliases: [p.exercise.name, p.exercise.substituteName].filter(
       (n): n is string => n != null,
     ),
@@ -301,6 +308,7 @@ function programRow(
     sleepAverageHours: input.sleepAverageHours ?? null,
     quadDrop: p.part === "legs" ? (input.quadDrop ?? null) : null,
     part: p.part,
+    painRising: input.painRising ?? false,
     settings,
   });
   const pullUp = pullUpLoadCue(p.name, history?.sets ?? [], settings);
@@ -418,6 +426,7 @@ export function restMetaFromPlan(exercises: LoggerPlanExercise[]): RestMeta {
           supersetOrder: ex.supersetOrder ?? null,
           rirTarget: ex.targetRir,
           restSecondsMin: ex.restSecondsMin ?? null,
+          ...(ex.part ? { part: ex.part } : {}),
         },
       ]),
   );

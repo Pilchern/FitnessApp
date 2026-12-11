@@ -45,6 +45,8 @@ const strengthExerciseSetSchema = z.object({
   side: z.enum(["left", "right"]).nullable().optional(),
   peakForceNewtons: z.number().min(0).max(5000).nullable().optional(),
   completedAt: z.string().datetime({ offset: true }).nullable().optional(),
+  painDuring: z.number().int().min(0).max(10).nullable().optional(),
+  loadHeldReason: z.enum(["knee_pain"]).nullable().optional(),
   notes: optionalTrimmedStringSchema,
 });
 

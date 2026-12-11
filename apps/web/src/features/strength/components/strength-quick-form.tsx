@@ -562,6 +562,19 @@ export function StrengthQuickForm({
     }));
   }
 
+  /** v2.26 knee pain for a leg exercise: stored on each of its sets. */
+  function setKneeForGroup(
+    indexes: number[],
+    patch: Pick<StrengthSetFormValue, "painDuring" | "loadHeldReason">,
+  ) {
+    setValues((current) => ({
+      ...current,
+      sets: current.sets.map((set, i) =>
+        indexes.includes(i) ? { ...set, ...patch } : set,
+      ),
+    }));
+  }
+
   function setRirForGroup(indexes: number[], rir: string) {
     if (rir.trim() !== "") setRirError(null);
     setValues((current) => ({
@@ -950,27 +963,76 @@ export function StrengthQuickForm({
                     <span className="text-xs text-ink/60">Peak N</span>
                   ) : null
                 ) : (
-                  <label className="flex items-center gap-2 text-xs font-medium text-ink/70">
-                    RIR
-                    <input
-                      className={`h-10 w-14 rounded-xl border bg-white text-center text-base text-ink ${
-                        rirError && rirMissing(first, restMeta[group.key])
-                          ? "border-ember"
-                          : "border-ink/10"
-                      }`}
-                      inputMode="decimal"
-                      placeholder="–"
-                      aria-invalid={
-                        rirError != null &&
-                        rirMissing(first, restMeta[group.key])
-                      }
-                      aria-label={`Reps in reserve for ${group.name}`}
-                      value={first.rir}
-                      onChange={(event) =>
-                        setRirForGroup(group.indexes, event.target.value)
-                      }
-                    />
-                  </label>
+                  <div className="flex items-center gap-2">
+                    {restMeta[group.key]?.part === "legs" ? (
+                      <>
+                        <label className="flex items-center gap-1 text-xs font-medium text-ink/70">
+                          Knee pain
+                          <input
+                            className={`h-10 w-12 rounded-xl border bg-white text-center text-base text-ink ${
+                              Number(first.painDuring) > 3
+                                ? "border-ember"
+                                : "border-ink/10"
+                            }`}
+                            inputMode="numeric"
+                            placeholder="–"
+                            aria-label={`Knee pain during ${group.name}, worst set, 0 to 10`}
+                            value={first.painDuring ?? ""}
+                            onChange={(event) => {
+                              const raw = event.target.value.replace(/\D/g, "");
+                              const next =
+                                raw === ""
+                                  ? ""
+                                  : String(Math.min(10, Number(raw)));
+                              setKneeForGroup(group.indexes, {
+                                painDuring: next,
+                              });
+                            }}
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          aria-pressed={first.loadHeldReason === "knee_pain"}
+                          onClick={() =>
+                            setKneeForGroup(group.indexes, {
+                              loadHeldReason:
+                                first.loadHeldReason === "knee_pain"
+                                  ? ""
+                                  : "knee_pain",
+                            })
+                          }
+                          className={`h-10 rounded-full border px-3 text-xs font-semibold ${
+                            first.loadHeldReason === "knee_pain"
+                              ? "border-ember bg-ember/10 text-ember"
+                              : "border-ink/15 text-ink/60"
+                          }`}
+                        >
+                          Held: knee
+                        </button>
+                      </>
+                    ) : null}
+                    <label className="flex items-center gap-2 text-xs font-medium text-ink/70">
+                      RIR
+                      <input
+                        className={`h-10 w-14 rounded-xl border bg-white text-center text-base text-ink ${
+                          rirError && rirMissing(first, restMeta[group.key])
+                            ? "border-ember"
+                            : "border-ink/10"
+                        }`}
+                        inputMode="decimal"
+                        placeholder="–"
+                        aria-invalid={
+                          rirError != null &&
+                          rirMissing(first, restMeta[group.key])
+                        }
+                        aria-label={`Reps in reserve for ${group.name}`}
+                        value={first.rir}
+                        onChange={(event) =>
+                          setRirForGroup(group.indexes, event.target.value)
+                        }
+                      />
+                    </label>
+                  </div>
                 )}
               </div>
             </div>

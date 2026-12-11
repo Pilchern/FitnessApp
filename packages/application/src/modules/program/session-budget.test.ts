@@ -114,18 +114,23 @@ describe("session time budget", () => {
     ).toEqual({ minutes: 49, overBudget: false });
   });
 
-  it("flags a lift session over 60 min", () => {
+  it("flags a lift session over the 85 min target", () => {
     const heavy = [
       ...block1Monday,
-      item({ name: "Extra 1", sets: 4, category: "main" }),
-      item({ name: "Extra 2", sets: 4, category: "main" }),
+      ...[1, 2, 3, 4, 5].map((n) =>
+        item({ name: `Extra ${n}`, sets: 4, category: "main" }),
+      ),
     ];
     const estimate = estimateSessionMinutes({
       sessionType: "lift",
       items: heavy,
     });
-    expect(estimate?.minutes).toBeGreaterThan(60);
+    expect(estimate?.minutes).toBeGreaterThan(85);
     expect(estimate?.overBudget).toBe(true);
+    expect(
+      estimateSessionMinutes({ sessionType: "lift", items: block1Monday })
+        ?.overBudget,
+    ).toBe(false);
     // The limit is a setting.
     expect(
       estimateSessionMinutes(

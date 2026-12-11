@@ -110,7 +110,7 @@ export type PlanContext = {
   isDeload: boolean;
   /** Tendon flag (knee-readiness): jump and landing work off. */
   tendonFlag?: boolean;
-  /** Plyo sets kept, in % (swelling flag); 100 or unset = all. */
+  /** Plyo sets kept, in % (swelling or rising-pain flag); 100 or unset = all. */
   plyoSetsPct?: number;
 };
 
@@ -134,7 +134,7 @@ export function planExercise(
     ctx.isDeload,
     exercise.category ?? null,
   );
-  // Swelling flag: plyo volume cut (a deload already halves it).
+  // Swelling or rising-pain flag: plyo volume cut (a deload already halves it).
   const sets =
     exercise.category === "plyo" &&
     !ctx.isDeload &&
@@ -347,7 +347,9 @@ export function buildDayPlan(
     ProgramSettings,
     "rideAfterWalkJogMin" | "rideAfterWalkJogMax"
   > &
-    Partial<Pick<ProgramSettings, "swellingPlyoVolumePct">> &
+    Partial<
+      Pick<ProgramSettings, "swellingPlyoVolumePct" | "painRisingPlyoVolumePct">
+    > &
     CardioPlanSettings = DEFAULT_PROGRAM_SETTINGS,
   flags: KneeFlags = NO_KNEE_FLAGS,
 ): DayPlan {
@@ -368,10 +370,17 @@ export function buildDayPlan(
     weekIndexInBlock: info.weekIndexInBlock,
     isDeload: info.isDeload,
     tendonFlag: flags.tendon != null,
-    plyoSetsPct: flags.swelling
-      ? (settings.swellingPlyoVolumePct ??
-        DEFAULT_PROGRAM_SETTINGS.swellingPlyoVolumePct)
-      : 100,
+    // Swelling and rising-pain flags both cut plyo sets; the lower wins.
+    plyoSetsPct: Math.min(
+      flags.swelling
+        ? (settings.swellingPlyoVolumePct ??
+            DEFAULT_PROGRAM_SETTINGS.swellingPlyoVolumePct)
+        : 100,
+      flags.painRising
+        ? (settings.painRisingPlyoVolumePct ??
+            DEFAULT_PROGRAM_SETTINGS.painRisingPlyoVolumePct)
+        : 100,
+    ),
   };
 
   const todays = sessionsForBlock(program, block)

@@ -64,6 +64,10 @@ export type StrengthSetFormValue = {
   peakForceNewtons?: string;
   /** ISO time the set was ticked off; cleared when unticked. */
   completedAt?: string | null;
+  /** v2.26: knee pain during the set, 0-10; absent or "" = not logged. */
+  painDuring?: string;
+  /** v2.26: load held on purpose for knee pain. */
+  loadHeldReason?: "knee_pain" | "";
   notes: string;
   /** Local logging state; unticked sets are dropped on save once any is ticked. */
   done?: boolean;

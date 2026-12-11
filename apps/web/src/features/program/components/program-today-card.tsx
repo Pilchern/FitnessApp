@@ -12,6 +12,7 @@ import { ColdPlungePanel } from "./cold-plunge-panel";
 import { MakeUpControl } from "./make-up-control";
 import { SkipControl } from "./session-outcome-controls";
 import { CheckOffControl } from "./check-off-control";
+import { SessionTimeLine, WarmUpBlock } from "./warm-up-block";
 import {
   RIDE_KIND_LABEL,
   rideGoalLines,
@@ -173,6 +174,7 @@ export function ProgramSessionList({
   runMinutesThisWeek = null,
   controls = false,
   loggedLiftId = null,
+  liftTargetMinutes,
 }: {
   sessions: ProgramSessionView[];
   testDayUrl: string | null;
@@ -184,6 +186,8 @@ export function ProgramSessionList({
   /** Show Skip on today's sessions. */
   controls?: boolean;
   loggedLiftId?: string | null;
+  /** Lift-day time target the estimate warns past (85 min). */
+  liftTargetMinutes?: number;
 }) {
   if (sessions.length === 0) {
     return <p className="text-sm text-ink/60">Nothing planned.</p>;
@@ -281,13 +285,18 @@ export function ProgramSessionList({
                 {rideLine(s) ? (
                   <p className="text-xs text-ink/70">{rideLine(s)}</p>
                 ) : s.estimatedMinutes != null ? (
-                  <p
-                    className={`text-xs ${s.overBudget ? "font-medium text-ember" : "text-ink/60"}`}
-                  >
-                    About {s.estimatedMinutes} min
-                    {s.overBudget ? " · over the time budget" : ""}
-                  </p>
+                  <SessionTimeLine
+                    minutes={s.estimatedMinutes}
+                    overBudget={s.overBudget}
+                    calibrated={s.estimateCalibrated}
+                    targetMinutes={liftTargetMinutes}
+                  />
                 ) : null}
+                {s.pairingWarnings?.map((w) => (
+                  <p key={w} className="text-xs font-medium text-ember">
+                    {w}
+                  </p>
+                ))}
                 {s.ride?.structure ? (
                   <p className="text-xs text-ink/60">{s.ride.structure}</p>
                 ) : null}
@@ -481,21 +490,7 @@ export function ProgramTodayCard({
         </p>
       ) : null}
 
-      {detailed && liftPending && today.warmUp ? (
-        <p className="rounded-2xl bg-pine/5 px-4 py-3 text-xs text-ink/75">
-          <span className="font-semibold text-ink">Warm-up, 5 min: </span>
-          {today.warmUp}
-          {today.gaitDrill ? (
-            <>
-              <br />
-              <span className="font-semibold text-ink">
-                Gait drill, 3 min:{" "}
-              </span>
-              {today.gaitDrill}
-            </>
-          ) : null}
-        </p>
-      ) : null}
+      {detailed && liftPending ? <WarmUpBlock today={today} /> : null}
 
       {snapshot ? <AdherenceBanners snapshot={snapshot} /> : null}
 
@@ -565,6 +560,7 @@ export function ProgramTodayCard({
         walkJog={today.walkJog}
         runMinutesThisWeek={today.runMinutesThisWeek}
         loggedLiftId={today.loggedLiftId}
+        liftTargetMinutes={today.liftTargetMinutes}
         controls
       />
 

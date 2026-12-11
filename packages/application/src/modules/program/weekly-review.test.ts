@@ -242,12 +242,16 @@ describe("leg lift progress", () => {
         perLeg: false,
         thisWeek: { load: 40, left: null, right: null },
         lastWeek: { load: 35, left: null, right: null },
+        heldForPain: null,
+        stalled: false,
       },
       {
         name: "Cuff Knee Extension",
         perLeg: true,
         thisWeek: { load: null, left: 7.5, right: 10 },
         lastWeek: { load: null, left: 5, right: 5 },
+        heldForPain: null,
+        stalled: false,
       },
     ]);
   });

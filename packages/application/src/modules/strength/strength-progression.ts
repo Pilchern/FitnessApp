@@ -84,13 +84,20 @@ export type TopSetPoint = {
   durationSeconds?: number | null;
   /** Epley estimate; null unless the set has both a load and reps. */
   estimatedOneRepMax: number | null;
+  /** v2.26: the load was held for knee pain that day (not a stall). */
+  heldForPain?: boolean;
 };
 
 export type StallDetectionResult = {
   stalled: boolean;
   stagnantSessions: number;
   explanation: string;
+  /** v2.26: the latest session was held for knee pain. */
+  heldForPain?: boolean;
 };
+
+/** Pain during a set above this marks the day as a knee pain hold. */
+const PAIN_HOLD_ABOVE = 3;
 
 /**
  * How an exercise is tracked. Only loaded lifts get a trend, stall or PR:
@@ -277,14 +284,29 @@ export function buildTopSetProgression(
         reps: topSet?.reps ?? null,
         durationSeconds: topSet?.durationSeconds ?? null,
         estimatedOneRepMax: topSet ? estimateOneRepMax(topSet) : null,
+        heldForPain: sets.some(
+          (s: StrengthExerciseSet) =>
+            s.loadHeldReason === "knee_pain" ||
+            (s.painDuring ?? 0) > PAIN_HOLD_ABOVE,
+        ),
       };
     })
     .sort((left, right) => left.sessionDate.localeCompare(right.sessionDate));
 }
 
 export function detectRepeatedStall(
-  topSets: TopSetPoint[],
+  allTopSets: TopSetPoint[],
 ): StallDetectionResult {
+  // Knee pain holds are on purpose: never a stall, and left out of the trend.
+  if (allTopSets[allTopSets.length - 1]?.heldForPain) {
+    return {
+      stalled: false,
+      stagnantSessions: 0,
+      heldForPain: true,
+      explanation: "Held for knee pain last session: not counted as a stall.",
+    };
+  }
+  const topSets = allTopSets.filter((p) => !p.heldForPain);
   if (topSets.length < MIN_SESSIONS_FOR_TREND) {
     return {
       stalled: false,

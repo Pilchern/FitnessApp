@@ -22,7 +22,8 @@ type BudgetSettings = Pick<
   | "restAccessorySeconds"
   | "restPlyoSeconds"
   | "liftSessionMaxMinutes"
->;
+> &
+  Partial<Pick<ProgramSettings, "liftSessionTargetMinutes">>;
 
 /** What the time budget and the rest timer need to know about one item. */
 export type BudgetItem = {
@@ -41,6 +42,8 @@ export type BudgetItem = {
   rirTarget?: number | null;
   /** Floor on rest between sets (Block 3 compounds: 180 s). */
   restSecondsMin?: number | null;
+  /** legs: knee work (the logger offers the knee pain field). */
+  part?: "legs" | "upper";
 };
 
 /** "A1", "A2"; null outside a superset. */
@@ -173,13 +176,220 @@ export function workingSeconds(
 
 export type SessionEstimate = {
   minutes: number;
-  /** Lift sessions over the limit (60 min). */
+  /** Lift sessions over the target (85 min; the hard stop is the max). */
   overBudget: boolean;
+  /** True when the minutes come from logged set times (v2.26). */
+  calibrated?: boolean;
 };
 
 /**
- * Estimated minutes: sets x (work + rest), plus warm-up 5, gait drill 3 and
- * transitions 4 on lift days. Rides and walks use their planned length.
+ * Set times measured from the logger's tick times (v2.26). One "set row" is
+ * one logged set: a per-leg set is two rows (left, right), a left-only extra
+ * set one. The seconds per row take in the work, the rest and the walk to
+ * the next station, so transitions are not added on top.
+ */
+export type SetTimeCalibration = {
+  /** Seconds per lift set row (session fit). */
+  liftSetSeconds: number;
+  /** Seconds per plyo set row (session fit). */
+  plyoSetSeconds: number;
+  /** Clean sessions the fit used. */
+  sessions: number;
+  /** Median gap between ticks, by kind (for the report; null = no data). */
+  medians: {
+    straight: number | null;
+    superset: number | null;
+    plyo: number | null;
+  };
+};
+
+/** Ticks this close together are one tap (left and right ticked at once). */
+const SAME_TAP_SECONDS = 5;
+/** Gaps longer than this are a pause, not a set. */
+const PAUSE_SECONDS = 10 * 60;
+
+type CalibrationSet = {
+  exerciseName: string;
+  completedAt?: string | null;
+  isWarmup: boolean;
+};
+
+type SetKind = "straight" | "superset" | "plyo";
+
+function median(values: number[]): number | null {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2
+    ? (sorted[mid] as number)
+    : ((sorted[mid - 1] as number) + (sorted[mid] as number)) / 2;
+}
+
+/**
+ * Fits seconds per lift row and per plyo row from the logged lifts in the
+ * last `timeCalibrationDays` days. A session counts when at least 10 working
+ * sets carry tick times that look live: at least half the ticks distinct
+ * (not stamped all at once by a later edit) and 15 minutes to 3 hours from
+ * the first tick to the last. The fit uses that whole span, pauses
+ * included; the medians (report only) leave out gaps over 10 minutes. Null with fewer than
+ * `timeCalibrationMinSessions` clean sessions; the Settings budget is used
+ * then.
+ */
+export function calibrateSetTimes(
+  sessions: { sessionDate: string; sets: CalibrationSet[] }[],
+  kindOf: (exerciseName: string) => SetKind,
+  today: string,
+  settings: Pick<
+    ProgramSettings,
+    "timeCalibrationDays" | "timeCalibrationMinSessions"
+  > = DEFAULT_PROGRAM_SETTINGS,
+): SetTimeCalibration | null {
+  const from = new Date(`${today}T12:00:00Z`);
+  from.setUTCDate(from.getUTCDate() - settings.timeCalibrationDays);
+  const start = from.toISOString().slice(0, 10);
+  const rows: { lift: number; plyo: number; seconds: number }[] = [];
+  const gaps: Record<SetKind, number[]> = {
+    straight: [],
+    superset: [],
+    plyo: [],
+  };
+  for (const session of sessions) {
+    if (session.sessionDate < start || session.sessionDate > today) continue;
+    const ticked = session.sets
+      .filter((s) => !s.isWarmup && s.completedAt)
+      .map((s) => ({
+        kind: kindOf(s.exerciseName),
+        at: Date.parse(s.completedAt as string) / 1000,
+      }))
+      .filter((s) => Number.isFinite(s.at))
+      .sort((a, b) => a.at - b.at);
+    if (ticked.length < 10) continue;
+    let distinct = 1;
+    const sessionGaps: { kind: SetKind; gap: number }[] = [];
+    for (let i = 1; i < ticked.length; i += 1) {
+      const gap = ticked[i]!.at - ticked[i - 1]!.at;
+      if (gap > SAME_TAP_SECONDS) distinct += 1;
+      if (gap > SAME_TAP_SECONDS && gap <= PAUSE_SECONDS) {
+        sessionGaps.push({ kind: ticked[i]!.kind, gap });
+      }
+    }
+    // First to last tick, pauses included: they happen in real sessions.
+    // Ticks stamped by a later edit spread over hours or days: skip.
+    const span = ticked[ticked.length - 1]!.at - ticked[0]!.at;
+    if (distinct / ticked.length < 0.5 || span > 180 * 60) continue;
+    if (span < 15 * 60) continue;
+    for (const g of sessionGaps) gaps[g.kind].push(g.gap);
+    const plyo = ticked.filter((t) => t.kind === "plyo").length;
+    // The span runs from the first tick, so the first set is not in it.
+    const lift = Math.max(0, ticked.length - plyo - 1);
+    rows.push({ lift, plyo, seconds: span });
+  }
+  if (rows.length < Math.max(1, settings.timeCalibrationMinSessions)) {
+    return null;
+  }
+  // Least squares, no intercept: seconds = lift x a + plyo x b.
+  const sLL = rows.reduce((t, r) => t + r.lift * r.lift, 0);
+  const sPP = rows.reduce((t, r) => t + r.plyo * r.plyo, 0);
+  const sLP = rows.reduce((t, r) => t + r.lift * r.plyo, 0);
+  const sLY = rows.reduce((t, r) => t + r.lift * r.seconds, 0);
+  const sPY = rows.reduce((t, r) => t + r.plyo * r.seconds, 0);
+  const det = sLL * sPP - sLP * sLP;
+  let lift: number;
+  let plyo: number;
+  if (sPP > 0 && det > 0) {
+    lift = (sLY * sPP - sPY * sLP) / det;
+    plyo = (sPY * sLL - sLY * sLP) / det;
+  } else {
+    lift = sLL > 0 ? sLY / sLL : 0;
+    plyo = median(gaps.plyo) ?? lift / 3;
+  }
+  if (!(lift > 0)) return null;
+  // A fit on few plyo rows can drift; keep it between 20 s and a lift set.
+  plyo = Math.min(lift, Math.max(20, plyo));
+  return {
+    liftSetSeconds: Math.round(lift),
+    plyoSetSeconds: Math.round(plyo),
+    sessions: rows.length,
+    medians: {
+      straight: median(gaps.straight),
+      superset: median(gaps.superset),
+      plyo: median(gaps.plyo),
+    },
+  };
+}
+
+/**
+ * How the calibration reads a logged set: plyo by its program category, a
+ * superset when its program row is in one, else a straight set. Names match
+ * case-insensitively, substitutes included.
+ */
+export function setKindLookup(
+  sessions: {
+    exercises: {
+      name: string;
+      substituteName: string | null;
+      category: ProgramExerciseCategory | null;
+      supersetGroup?: string | null;
+    }[];
+  }[],
+): (exerciseName: string) => SetKind {
+  const kinds = new Map<string, SetKind>();
+  for (const session of sessions) {
+    for (const ex of session.exercises) {
+      const kind: SetKind =
+        ex.category === "plyo"
+          ? "plyo"
+          : ex.supersetGroup
+            ? "superset"
+            : "straight";
+      for (const name of [ex.name, ex.substituteName]) {
+        if (!name) continue;
+        const key = name.trim().toLowerCase();
+        if (kinds.get(key) !== "plyo") kinds.set(key, kind);
+      }
+    }
+  }
+  return (name) => kinds.get(name.trim().toLowerCase()) ?? "straight";
+}
+
+/** Logged set rows a list of items makes (per-leg: two per set). */
+function setRows(items: BudgetItem[]) {
+  let lift = 0;
+  let plyo = 0;
+  for (const item of items) {
+    if (item.sets <= 0) continue;
+    const n = item.sets * sides(item) + (item.leftExtraSets ?? 0);
+    if (item.category === "plyo") plyo += n;
+    else lift += n;
+  }
+  return { lift, plyo };
+}
+
+/** Over the target when set, else the hard max (older settings). */
+function overTarget(minutes: number, settings: BudgetSettings) {
+  return (
+    minutes >
+    (settings.liftSessionTargetMinutes ?? settings.liftSessionMaxMinutes)
+  );
+}
+
+/** "HH:MM" start plus minutes, as "HH:MM" (wraps past midnight). */
+export function projectedFinish(startHhMm: string, minutes: number) {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(startHhMm);
+  if (!match) return null;
+  const total =
+    (Number(match[1]) * 60 + Number(match[2]) + Math.round(minutes)) %
+    (24 * 60);
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+/**
+ * Estimated minutes: sets x (work + rest), plus warm-up, gait drill and
+ * transitions on lift days. With a calibration (v2.26), lift days use the
+ * measured seconds per logged set row instead (transitions included), plus
+ * the warm-up and gait drill. Rides and walks use their planned length.
  */
 export function estimateSessionMinutes(
   input: {
@@ -190,16 +400,31 @@ export function estimateSessionMinutes(
     extraMinutes?: number;
   },
   settings: BudgetSettings = DEFAULT_PROGRAM_SETTINGS,
+  calibration: SetTimeCalibration | null = null,
 ): SessionEstimate | null {
   const extra = input.extraMinutes ?? 0;
   if (input.sessionType === "lift") {
+    const fixed =
+      extra + settings.sessionWarmUpMinutes + settings.sessionGaitDrillMinutes;
+    if (calibration) {
+      const rows = setRows(input.items);
+      const minutes =
+        Math.ceil(
+          (rows.lift * calibration.liftSetSeconds +
+            rows.plyo * calibration.plyoSetSeconds) /
+            60,
+        ) + fixed;
+      return {
+        minutes,
+        overBudget: overTarget(minutes, settings),
+        calibrated: true,
+      };
+    }
     const minutes =
       Math.ceil(workingSeconds(input.items, settings) / 60) +
-      extra +
-      settings.sessionWarmUpMinutes +
-      settings.sessionGaitDrillMinutes +
+      fixed +
       settings.sessionTransitionMinutes;
-    return { minutes, overBudget: minutes > settings.liftSessionMaxMinutes };
+    return { minutes, overBudget: overTarget(minutes, settings) };
   }
   if (input.items.length > 0) {
     const minutes =
@@ -287,6 +512,7 @@ export function estimatePlannedSession(
   planned: PlannedSession,
   settings: BudgetSettings &
     Pick<ProgramSettings, "kneeOffBlockMinutes"> = DEFAULT_PROGRAM_SETTINGS,
+  calibration: SetTimeCalibration | null = null,
 ): SessionEstimate | null {
   return estimateSessionMinutes(
     {
@@ -296,5 +522,6 @@ export function estimatePlannedSession(
       extraMinutes: planned.legBlockReplaced ? settings.kneeOffBlockMinutes : 0,
     },
     settings,
+    calibration,
   );
 }

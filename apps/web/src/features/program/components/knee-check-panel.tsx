@@ -54,9 +54,40 @@ type KneeCheckPanelProps = {
   required?: boolean;
 };
 
+function PainRow({
+  legend,
+  value,
+  onPick,
+}: {
+  legend: string;
+  value: number | null;
+  onPick: (n: number) => void;
+}) {
+  return (
+    <fieldset>
+      <legend className="text-xs text-ink/65">{legend}</legend>
+      <div className="mt-1.5 grid grid-cols-6 gap-1.5">
+        {Array.from({ length: 11 }, (_, n) => (
+          <button
+            key={n}
+            type="button"
+            aria-pressed={value === n}
+            aria-label={`${legend}: ${n}`}
+            onClick={() => onPick(n)}
+            className={choice(value === n)}
+          >
+            {n}
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
 /**
- * Morning knee check: swelling, graft-site pain, extension. Saves on the
- * third answer. Shows the day's call once saved, with a way to redo it.
+ * Morning knee check: swelling, front-of-knee pain above / at / below the
+ * kneecap (v2.26), worse than yesterday, extension. Saves once every
+ * question has an answer. Shows the day's call once saved, with a way to redo it.
  */
 export function KneeCheckPanel({
   date,
@@ -70,6 +101,11 @@ export function KneeCheckPanel({
     check?.swelling ?? null,
   );
   const [pain, setPain] = useState<number | null>(check?.graftPain ?? null);
+  const [painAbove, setPainAbove] = useState<number | null>(
+    check?.painAbove ?? null,
+  );
+  const [painAt, setPainAt] = useState<number | null>(check?.painAt ?? null);
+  const [worse, setWorse] = useState<boolean | null>(check?.painWorse ?? null);
   const [extension, setExtension] = useState<boolean | null>(
     check?.extensionFull ?? null,
   );
@@ -82,11 +118,18 @@ export function KneeCheckPanel({
 
   useEffect(() => {
     if (!touched.current) return;
-    if (swelling != null && pain != null && extension != null) {
+    if (
+      swelling != null &&
+      pain != null &&
+      painAbove != null &&
+      painAt != null &&
+      worse != null &&
+      extension != null
+    ) {
       touched.current = false;
       requestFormSubmit(formRef.current);
     }
-  }, [swelling, pain, extension]);
+  }, [swelling, pain, painAbove, painAt, worse, extension]);
 
   function pick<T>(setter: (v: T) => void, value: T) {
     touched.current = true;
@@ -111,6 +154,13 @@ export function KneeCheckPanel({
           </button>
         </div>
         <p className="mt-1 text-xs leading-5 text-ink/75">{s.detail}</p>
+        {check ? (
+          <p className="mt-1 text-xs text-ink/65">
+            Pain above {check.painAbove ?? "–"} · at {check.painAt ?? "–"} ·
+            below {check.graftPain ?? "–"}
+            {check.painWorse ? " · worse than yesterday" : ""}
+          </p>
+        ) : null}
       </div>
     );
   }
@@ -124,6 +174,13 @@ export function KneeCheckPanel({
       <input type="hidden" name="checkinDate" value={date} />
       <input type="hidden" name="swelling" value={swelling ?? ""} />
       <input type="hidden" name="graftPain" value={pain ?? ""} />
+      <input type="hidden" name="painAbove" value={painAbove ?? ""} />
+      <input type="hidden" name="painAt" value={painAt ?? ""} />
+      <input
+        type="hidden"
+        name="painWorse"
+        value={worse == null ? "" : worse ? "yes" : "no"}
+      />
       <input
         type="hidden"
         name="extensionFull"
@@ -150,21 +207,36 @@ export function KneeCheckPanel({
         </div>
       </fieldset>
 
+      <PainRow
+        legend="Pain above the kneecap / quad tendon (0–10)"
+        value={painAbove}
+        onPick={(n) => pick(setPainAbove, n)}
+      />
+      <PainRow
+        legend="Pain at the kneecap (0–10)"
+        value={painAt}
+        onPick={(n) => pick(setPainAt, n)}
+      />
+      <PainRow
+        legend="Pain below the kneecap / patellar tendon (0–10)"
+        value={pain}
+        onPick={(n) => pick(setPain, n)}
+      />
+
       <fieldset>
         <legend className="text-xs text-ink/65">
-          Pain below the kneecap / patellar tendon (0–10)
+          Worse than yesterday morning?
         </legend>
-        <div className="mt-1.5 grid grid-cols-6 gap-1.5">
-          {Array.from({ length: 11 }, (_, n) => (
+        <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+          {[true, false].map((v) => (
             <button
-              key={n}
+              key={String(v)}
               type="button"
-              aria-pressed={pain === n}
-              aria-label={`Pain ${n}`}
-              onClick={() => pick(setPain, n)}
-              className={choice(pain === n)}
+              aria-pressed={worse === v}
+              onClick={() => pick(setWorse, v)}
+              className={choice(worse === v)}
             >
-              {n}
+              {v ? "Yes" : "No"}
             </button>
           ))}
         </div>

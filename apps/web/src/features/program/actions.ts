@@ -14,11 +14,22 @@ import type { ProgramActionState } from "./types";
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
+const optionalPain = z
+  .union([z.literal(""), z.null(), z.coerce.number().int().min(0).max(10)])
+  .transform((v) => (v === "" || v == null ? null : v));
+
 const kneeCheckSchema = z.object({
   checkinDate: isoDate,
   swelling: z.enum(["none", "trace", "1+", "2+"]),
   graftPain: z.coerce.number().int().min(0).max(10),
   extensionFull: z.enum(["yes", "no"]).transform((v) => v === "yes"),
+  // v2.26 pain sites: blank = not answered.
+  painAbove: optionalPain,
+  painAt: optionalPain,
+  painWorse: z
+    .enum(["yes", "no", ""])
+    .nullable()
+    .transform((v) => (v === "yes" ? true : v === "no" ? false : null)),
 });
 
 function revalidateProgramViews() {
@@ -40,6 +51,9 @@ export async function logKneeCheckAction(
       swelling: formData.get("swelling"),
       graftPain: formData.get("graftPain"),
       extensionFull: formData.get("extensionFull"),
+      painAbove: formData.get("painAbove"),
+      painAt: formData.get("painAt"),
+      painWorse: formData.get("painWorse"),
     });
     const { programService } = await createCoreServices();
     await programService.saveKneeCheck({ userId: user.id, ...parsed });

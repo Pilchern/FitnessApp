@@ -7,6 +7,7 @@ import { KneeCheckPanel } from "./knee-check-panel";
 import { formatShortDate } from "../helpers";
 import { ProgramHeaderLine } from "./program-today-card";
 import { RedFlagControl, SkipControl } from "./session-outcome-controls";
+import { SessionTimeLine, WarmUpBlock } from "./warm-up-block";
 
 type ProgramPlanCalloutProps = {
   programPlan: StrengthProgramPlan;
@@ -95,21 +96,21 @@ export function ProgramPlanCallout({
         required
       />
 
-      {today.warmUp ? (
-        <p className="text-xs text-ink/70">
-          <span className="font-semibold text-ink">Warm-up, 5 min: </span>
-          {today.warmUp}
-          {today.gaitDrill ? (
-            <>
-              <br />
-              <span className="font-semibold text-ink">
-                Gait drill, 3 min:{" "}
-              </span>
-              {today.gaitDrill}
-            </>
-          ) : null}
-        </p>
+      {lift?.estimatedMinutes != null ? (
+        <SessionTimeLine
+          minutes={lift.estimatedMinutes}
+          overBudget={lift.overBudget}
+          calibrated={lift.estimateCalibrated}
+          targetMinutes={today.liftTargetMinutes}
+        />
       ) : null}
+      {lift?.pairingWarnings?.map((w) => (
+        <p key={w} className="text-xs font-medium text-ember">
+          {w}
+        </p>
+      ))}
+
+      <WarmUpBlock today={today} className="text-xs text-ink/70" />
 
       {lift && !makeUp ? (
         <div className="flex flex-wrap items-center gap-2">

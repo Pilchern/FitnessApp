@@ -183,7 +183,41 @@ export type LiftWeekProgress = {
   perLeg: boolean;
   thisWeek: { load: number | null; left: number | null; right: number | null };
   lastWeek: { load: number | null; left: number | null; right: number | null };
+  /**
+   * v2.26: held this week for knee pain (a set marked "held: knee pain" or
+   * pain during a set above the setting). Shown apart from stalls.
+   */
+  heldForPain?: { worstPain: number | null } | null;
+  /** No higher top load than last week and not held for pain. */
+  stalled?: boolean;
 };
+
+/** Knee pain hold in the range: a "held" mark or set pain above `above`. */
+function painHoldIn(
+  sessions: Pick<StrengthSession, "sessionDate" | "sets">[],
+  name: string,
+  range: { start: IsoDate; end: IsoDate },
+  above: number,
+): { worstPain: number | null } | null {
+  const key = name.trim().toLowerCase();
+  const sets = sessions
+    .filter((s) => s.sessionDate >= range.start && s.sessionDate <= range.end)
+    .flatMap((s) => s.sets)
+    .filter((s) => !s.isWarmup && s.exerciseName.trim().toLowerCase() === key);
+  const pains = sets
+    .map((s) => s.painDuring)
+    .filter((p): p is number => p != null);
+  const worst = pains.length > 0 ? Math.max(...pains) : null;
+  const marked = sets.some((s) => s.loadHeldReason === "knee_pain");
+  return marked || (worst != null && worst > above)
+    ? { worstPain: worst }
+    : null;
+}
+
+function topOf(w: LiftWeekProgress["thisWeek"]) {
+  const vals = [w.load, w.left].filter((v): v is number => v != null);
+  return vals.length > 0 ? Math.max(...vals) : null;
+}
 
 function topIn(
   sessions: Pick<StrengthSession, "sessionDate" | "sets">[],
@@ -209,17 +243,32 @@ export function liftWeekOverWeek(
   sessions: Pick<StrengthSession, "sessionDate" | "sets">[],
   lifts: { name: string; perLeg: boolean }[],
   thisWeek: { start: IsoDate; end: IsoDate },
+  painSetHoldAbove: number = DEFAULT_PROGRAM_SETTINGS.painSetHoldAbove,
 ): LiftWeekProgress[] {
   const lastWeek = {
     start: addDays(thisWeek.start, -7),
     end: addDays(thisWeek.end, -7),
   };
   return lifts
-    .map((lift) => ({
-      ...lift,
-      thisWeek: topIn(sessions, lift.name, thisWeek),
-      lastWeek: topIn(sessions, lift.name, lastWeek),
-    }))
+    .map((lift) => {
+      const now = topIn(sessions, lift.name, thisWeek);
+      const before = topIn(sessions, lift.name, lastWeek);
+      const heldForPain = painHoldIn(
+        sessions,
+        lift.name,
+        thisWeek,
+        painSetHoldAbove,
+      );
+      const a = topOf(now);
+      const b = topOf(before);
+      return {
+        ...lift,
+        thisWeek: now,
+        lastWeek: before,
+        heldForPain,
+        stalled: heldForPain == null && a != null && b != null && a <= b,
+      };
+    })
     .filter((l) =>
       [l.thisWeek, l.lastWeek].some(
         (w) => w.load != null || w.left != null || w.right != null,
@@ -290,10 +339,15 @@ function signed(value: number | null) {
 }
 
 function liftLine(l: LiftWeekProgress) {
+  const tag = l.heldForPain
+    ? " [held: knee pain]"
+    : l.stalled
+      ? " [no increase]"
+      : "";
   if (l.perLeg) {
-    return `${l.name}: L ${fmt(l.thisWeek.left)} / R ${fmt(l.thisWeek.right)} lb (last week L ${fmt(l.lastWeek.left)} / R ${fmt(l.lastWeek.right)})`;
+    return `${l.name}: L ${fmt(l.thisWeek.left)} / R ${fmt(l.thisWeek.right)} lb (last week L ${fmt(l.lastWeek.left)} / R ${fmt(l.lastWeek.right)})${tag}`;
   }
-  return `${l.name}: ${fmt(l.thisWeek.load)} lb (last week ${fmt(l.lastWeek.load)})`;
+  return `${l.name}: ${fmt(l.thisWeek.load)} lb (last week ${fmt(l.lastWeek.load)})${tag}`;
 }
 
 /** Plain text for the LifeOS Sunday review. */

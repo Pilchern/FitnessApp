@@ -517,7 +517,12 @@ export async function getWeeklyReviewData(
       seen.add(key);
       return true;
     });
-  const lifts = liftWeekOverWeek(activity.sessions, mainLifts, range);
+  const lifts = liftWeekOverWeek(
+    activity.sessions,
+    mainLifts,
+    range,
+    settings.painSetHoldAbove,
+  );
 
   const nextBlock =
     [...program.blocks]

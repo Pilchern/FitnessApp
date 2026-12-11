@@ -32,19 +32,21 @@ describe("tendon flag (v2.25)", () => {
     expect(kneeFlags([check("2026-12-07", 3)], "2026-12-07").tendon).toBeNull();
   });
 
-  it("flags three rising mornings ending above 2, not 0-1-2", () => {
+  it("three rising mornings raise the rising-pain flag (v2.26), not the tendon flag", () => {
     const rising = [
       check("2026-12-05", 1),
       check("2026-12-06", 2),
       check("2026-12-07", 3),
     ];
-    expect(kneeFlags(rising, "2026-12-07").tendon?.reason).toBe("rising");
+    const flags = kneeFlags(rising, "2026-12-07");
+    expect(flags.tendon).toBeNull();
+    expect(flags.painRising).toEqual({ since: "2026-12-07", sites: ["below"] });
     const low = [
       check("2026-12-05", 0),
       check("2026-12-06", 1),
       check("2026-12-07", 2),
     ];
-    expect(kneeFlags(low, "2026-12-07").tendon).toBeNull();
+    expect(kneeFlags(low, "2026-12-07").painRising).toBeNull();
   });
 
   it("holds until three mornings in a row at 2 or under; a gap restarts", () => {
