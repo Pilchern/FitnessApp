@@ -63,8 +63,12 @@ export type ProgramSessionView = {
   notes: string | null;
   /** Estimated minutes as it runs today; null when there is nothing to time. */
   estimatedMinutes: number | null;
-  /** Lift session over the time limit (60 min). */
+  /** Lift session over the time target (85 min; Settings). */
   overBudget: boolean;
+  /** The minutes come from logged set times, not the fixed budget. */
+  estimateCalibrated?: boolean;
+  /** Superset rule breaks (two barbells, two bench lifts); empty when none. */
+  pairingWarnings?: string[];
   /** An explicit skip or red-flag stop logged for this date. */
   outcome: Pick<ProgramSessionOutcome, "outcome" | "reason"> | null;
   /** Done once logged (lifts and rides), else missed/today/planned. */
@@ -123,9 +127,19 @@ export type ProgramToday = {
   quadDrop: QuadDrop | null;
   /** Next walk-jog, once the jog gate is cleared. */
   walkJog: WalkJogAdvice | null;
-  /** Lift-day warm-up, items separated by "; ". */
+  /** Lift-day warm-up, items separated by "; " or numbered "1) ... 2) ...". */
   warmUp: string | null;
   gaitDrill: string | null;
+  /** Budget minutes for the warm-up and gait drill (Settings). */
+  warmUpMinutes?: number;
+  gaitDrillMinutes?: number;
+  /**
+   * Today's "PT HEP (morning)" check-off (v2.26): ticking the warm-up ticks
+   * the same row, so either one marks both. Null when no PT HEP runs today.
+   */
+  warmUpCheckoff?: { sessionId: string; checked: boolean } | null;
+  /** Lift-day time target (85 min) the estimate warns past. */
+  liftTargetMinutes?: number;
   /** Today's logged strength session, for the "View" link once done. */
   loggedLiftId: string | null;
   /** Lift and ride make-ups for today (see todayMakeUps). */

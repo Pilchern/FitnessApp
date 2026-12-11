@@ -102,8 +102,9 @@ function advice(
  * - It was not normal: no running for 2 days after that check (bike
  *   instead), then one stage back (never below the first).
  * - No check since the last run: repeat its stage.
- * - Rehab rules (v2.25), from today's knee flags: the tendon flag holds the
- *   stage (no advance); the swelling flag sets it one stage back.
+ * - Rehab rules (v2.25), from today's knee flags: the tendon flag (and, from
+ *   v2.26, the rising-pain flag) holds the stage (no advance); the swelling
+ *   flag sets it one stage back.
  */
 export function walkJogAdvice(input: {
   runs: WalkJogRun[];
@@ -126,8 +127,17 @@ export function walkJogAdvice(input: {
       ? base
       : advice(back, "Swelling flag: one stage back.");
   }
-  if (flags.tendon && base.stage != null && base.stage > current) {
-    return advice(current, "Tendon flag: repeat the stage, no step up.");
+  if (
+    (flags.tendon || flags.painRising) &&
+    base.stage != null &&
+    base.stage > current
+  ) {
+    return advice(
+      current,
+      flags.tendon
+        ? "Tendon flag: repeat the stage, no step up."
+        : "Knee pain rising: repeat the stage, no step up.",
+    );
   }
   return base;
 }

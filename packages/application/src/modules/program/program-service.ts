@@ -29,6 +29,10 @@ export const saveKneeCheckSchema = z.object({
   swelling: z.enum(["none", "trace", "1+", "2+"]),
   graftPain: z.number().int().min(0).max(10),
   extensionFull: z.boolean(),
+  /** v2.26 front-of-knee pain sites; null = not answered. */
+  painAbove: z.number().int().min(0).max(10).nullable().optional(),
+  painAt: z.number().int().min(0).max(10).nullable().optional(),
+  painWorse: z.boolean().nullable().optional(),
 });
 
 export type SaveKneeCheckInput = z.infer<typeof saveKneeCheckSchema>;

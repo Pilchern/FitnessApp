@@ -44,6 +44,13 @@ export type LoadKind =
   | "bodyweight"
   | "band"
   | "plate";
+/** Where an exercise runs (v2.26): two bench or leg-attachment lifts never pair. */
+export type ProgramStation =
+  | "bench"
+  | "leg_attachment"
+  | "rack"
+  | "floor"
+  | "standing";
 export type ReadinessRequirement = "any" | "normal";
 export type BlockPart = "legs" | "upper";
 export type ProgramMuscle =
@@ -99,6 +106,8 @@ export type ProgramExercise = {
   supersetOrder: number | null;
   /** Floor on rest between sets (s); null = the Settings rest. */
   restSecondsMin?: number | null;
+  /** Equipment station for the pairing check; null = not set. */
+  station?: ProgramStation | null;
   notes: string | null;
 };
 
@@ -187,8 +196,15 @@ export type KneeSwelling = "none" | "trace" | "1+" | "2+";
 
 export type KneeCheck = {
   swelling: KneeSwelling | null;
+  /** Pain below the kneecap (patellar tendon / graft site), 0-10. */
   graftPain: number | null;
   extensionFull: boolean | null;
+  /** v2.26: pain above the kneecap (quad tendon), 0-10. */
+  painAbove?: number | null;
+  /** v2.26: pain at the kneecap, 0-10. */
+  painAt?: number | null;
+  /** v2.26: worse than the previous morning (recorded only). */
+  painWorse?: boolean | null;
 };
 
 /** normal: full session. hold: repeat loads. knee_off: leg block replaced. */

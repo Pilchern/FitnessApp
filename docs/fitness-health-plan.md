@@ -251,6 +251,8 @@ Scan-day protocol (repeat exactly each time):
 
 Program v2.25 (2026-12-06): the rehab rules live in the program notes (shown on /program, Rules); the knee-check back-off thresholds are in Settings, Knee check. See CURRENT_STATE.md 2026-12-07.
 
+Program v2.26 (2026-12-11, one-time owner exception, live before Block 3 on 2026-12-28): MWF lifts regrouped so no pair shares the bench (leg extension + leg curl on the same attachment excepted); Incline Dumbbell Press and the separate Dead Hang (now a hang after the last Pull-Up set) removed; Dumbbell Skull Crusher replaced by standing overhead DB Tricep Extension; Bench Press 4 sets in Block 2; Block 2 Friday plyos cut to four drills; Block 3+ Dumbbell Row becomes Barbell Row (Pendlay) and the golf pair moves from Wednesday to Thursday Core; PT HEP (morning) and evening mobs continue daily from week 19; new lift-day warm-up (one check-off with PT HEP). Knee pain: morning pain above / at / below the kneecap; set pain above 3 or 3 rising mornings (above or below, ending above 2) hold leg loads, the latter with jump sets at 50% (replaces v2.25's "rising -> jumps off"). Session time projected from logged set times, warned past 85 min. Details: CURRENT_STATE.md 2026-12-11.
+
 Source: owner brief of 2026-12-01 (Galpin, Rusin, Gibala/Joyner, Stamatakis). Tags: [fact] from those sources, [computed] by code from live data, [inferred], [hypothesis].
 
 **Leg asymmetry is the primary objective until return to sport.**

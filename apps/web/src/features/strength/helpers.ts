@@ -75,6 +75,12 @@ export function toStrengthFormValues(
               ? { peakForceNewtons: numberToInput(set.peakForceNewtons) }
               : {}),
             ...(set.completedAt ? { completedAt: set.completedAt } : {}),
+            ...(set.painDuring != null
+              ? { painDuring: numberToInput(set.painDuring) }
+              : {}),
+            ...(set.loadHeldReason
+              ? { loadHeldReason: set.loadHeldReason }
+              : {}),
             notes: set.notes ?? "",
           }))
         : [createEmptyStrengthSet()],

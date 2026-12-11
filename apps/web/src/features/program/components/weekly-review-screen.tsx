@@ -367,6 +367,31 @@ export function WeeklyReviewScreen({ data }: { data: WeeklyReviewData }) {
               />
             ))}
           </ul>
+          {data.lifts.some((l) => l.heldForPain) ? (
+            <p className="mt-2 rounded-xl bg-ember/10 px-3 py-2 text-xs text-ink/80">
+              <span className="font-semibold text-ember">
+                Held for knee pain (not a stall):{" "}
+              </span>
+              {data.lifts
+                .filter((l) => l.heldForPain)
+                .map(
+                  (l) =>
+                    `${l.name}${l.heldForPain?.worstPain != null ? ` (pain ${l.heldForPain.worstPain}/10)` : ""}`,
+                )
+                .join(", ")}
+            </p>
+          ) : null}
+          {data.lifts.some((l) => l.stalled) ? (
+            <p className="mt-2 text-xs text-ink/70">
+              <span className="font-semibold text-ink">
+                No increase vs last week:{" "}
+              </span>
+              {data.lifts
+                .filter((l) => l.stalled)
+                .map((l) => l.name)
+                .join(", ")}
+            </p>
+          ) : null}
         </section>
 
         <GalpinCard data={data} />
