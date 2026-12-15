@@ -67,8 +67,8 @@ describe("readBoundedWebhookBody", () => {
 });
 
 describe("readBoundedWebhookBody with the Health Auto Export cap", () => {
-  it("accepts a body over 256 KB under the 3 MB cap", async () => {
-    const body = "a".repeat(MAX_WEBHOOK_BODY_BYTES + 1);
+  it("accepts the 3.99 MB batch seen on 2026-12-15", async () => {
+    const body = "a".repeat(3_995_905);
     const result = await readBoundedWebhookBody(
       makeRequest(body),
       HAE_MAX_BODY_BYTES,

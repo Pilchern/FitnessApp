@@ -262,6 +262,66 @@ describe("AppleHealthWorkoutSyncOrchestrator", () => {
     );
   });
 
+  it("keeps the structure and HR recovery of a VO2 ride tagged from heart rate", async () => {
+    const connection = createConnection();
+    const { connectionStore, syncJobRunStore, importBatchStore } =
+      createStores(connection);
+    const payload = {
+      workout_id: "ride-hr-vo2",
+      workout_type: "Indoor Cycling",
+      session_kind: "vo2",
+      start: "2026-12-15T21:30:00Z",
+      duration_minutes: 45,
+      hard_minutes: 12,
+      interval_structure: "4 x 4 min work / 4 min recovery",
+      hr_plus_1min: 142,
+      hr_plus_2min: 127,
+    };
+    const rawImportEventStore = {
+      createMany: vi.fn().mockResolvedValue([
+        {
+          id: "raw-9",
+          providerExternalId: payload.workout_id,
+          eventOccurredAt: payload.start,
+          payload,
+        },
+      ]),
+      markMapped: vi.fn(),
+      markSkipped: vi.fn(),
+      markFailed: vi.fn(),
+    };
+    const cardioService = {
+      upsertImported: vi
+        .fn()
+        .mockResolvedValue({ created: true, session: { id: "session-9" } }),
+    };
+    const orchestrator = new AppleHealthWorkoutSyncOrchestrator(
+      cardioService as never,
+      connectionStore,
+      syncJobRunStore as never,
+      importBatchStore as never,
+      rawImportEventStore,
+    );
+
+    const result = await orchestrator.syncWorkouts({
+      userId: connection.userId,
+      triggerType: "webhook",
+      items: [payload as never],
+    });
+
+    const input = cardioService.upsertImported.mock.calls[0]![1];
+    expect(input).toMatchObject({
+      sessionKind: "vo2",
+      intervalStructure: "4 x 4 min work / 4 min recovery",
+      hrPlus1Min: 142,
+      hrPlus2Min: 127,
+    });
+    expect(input).not.toHaveProperty("intervalOutputs");
+    expect(result.sessionIdsByWorkoutId).toEqual({
+      "ride-hr-vo2": "session-9",
+    });
+  });
+
   it("records failures per item and continues processing", async () => {
     const connection = createConnection();
     const { connectionStore, syncJobRunStore, importBatchStore } =
