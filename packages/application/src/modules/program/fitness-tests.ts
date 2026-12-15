@@ -48,6 +48,16 @@ export const FITNESS_TEST_DEFS: FitnessTestDef[] = [
     battery: "grip",
   },
   {
+    // v2.28: longevity battery. Eyes closed, hands on hips, best of 2.
+    key: "sl_balance_eyes_closed_s",
+    label: "Single-leg balance, eyes closed",
+    unit: "s",
+    sided: true,
+    floor: 10,
+    target: 30,
+    battery: "other",
+  },
+  {
     key: "pushups_max",
     label: "Push-ups (max, full)",
     unit: "reps",
@@ -439,6 +449,7 @@ export function evaluateFitnessTests(input: {
     ...movementRows(input.tests),
     def("grip_kg"),
     def("dead_hang_s"),
+    def("sl_balance_eyes_closed_s"),
     def("pushups_max"),
     def("front_plank_s"),
     def("side_plank_s"),
@@ -543,7 +554,11 @@ export const TEST_WEEK_ORDER: { dayIndex: number; label: string }[] = [
     label:
       "Body comp (weigh-in; DEXA if booked) + film the movement screen (hinge, push, pull, squat; protocol on Tests)",
   },
-  { dayIndex: 1, label: "Grip (L and R, best of 3) + dead hang" },
+  {
+    dayIndex: 1,
+    label:
+      "Grip (L and R, best of 3) + dead hang + single-leg balance, eyes closed (L and R, best of 2)",
+  },
   { dayIndex: 2, label: "Push-ups (max, full) + front and side planks" },
   {
     dayIndex: 3,
@@ -624,6 +639,24 @@ export const FITNESS_TEST_FIELDS: FitnessTestField[] = [
   field("grip_kg", "kg", "Grip L (kg)", 1, 150, false, "L"),
   field("grip_kg", "kg", "Grip R (kg)", 1, 150, false, "R"),
   field("dead_hang_s", "s", "Dead hang (s)", 1, 600),
+  field(
+    "sl_balance_eyes_closed_s",
+    "s",
+    "SL balance eyes closed L (s)",
+    0,
+    300,
+    false,
+    "L",
+  ),
+  field(
+    "sl_balance_eyes_closed_s",
+    "s",
+    "SL balance eyes closed R (s)",
+    0,
+    300,
+    false,
+    "R",
+  ),
   field("pushups_max", "reps", "Push-ups, max (full)", 0, 200, true),
   field("front_plank_s", "s", "Front plank (s)", 1, 900),
   field("side_plank_s", "s", "Side plank L (s)", 1, 900, false, "L"),

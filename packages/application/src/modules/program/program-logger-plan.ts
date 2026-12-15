@@ -77,13 +77,35 @@ export type LoggerPlan = {
 export type ExerciseHistory = {
   sessionDate: string;
   sets: (ProgressionSet & { peakForceNewtons?: number | null })[];
+  /** Newest session whose top working load beat the session before it. */
+  lastIncreaseOn?: string | null;
 };
+
+function addDaysIso(isoDate: string, days: number) {
+  const d = new Date(`${isoDate}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** v2.28: leg extension load goes up at most once a week. */
+const WEEKLY_CAP_PATTERN = /leg extension/i;
+const WEEKLY_CAP_DAYS = 7;
+
+function topWorkingLoad(sets: ExerciseHistory["sets"]) {
+  return Math.max(
+    0,
+    ...sets.filter((s) => !s.isWarmup).map((s) => s.weight ?? 0),
+  );
+}
 
 /** For each exercise, every set from the newest session that has it. */
 export function lastSetsByExercise(
   sessions: Pick<StrengthSession, "sessionDate" | "sets">[],
 ): Record<string, ExerciseHistory> {
-  const result: Record<string, ExerciseHistory> = {};
+  const result: Record<
+    string,
+    ExerciseHistory & { _newerTop?: number; _newerDate?: string }
+  > = {};
   const newestFirst = [...sessions].sort((a, b) =>
     b.sessionDate.localeCompare(a.sessionDate),
   );
@@ -107,11 +129,29 @@ export function lastSetsByExercise(
       ]);
     }
     for (const [key, sets] of byKey) {
-      if (!result[key])
+      if (!result[key]) {
         result[key] = { sessionDate: session.sessionDate, sets };
+        continue;
+      }
+      // Older sessions, newest first: find the latest load increase.
+      const entry = result[key]!;
+      if (entry.lastIncreaseOn !== undefined) continue;
+      const newerTop = entry._newerTop ?? topWorkingLoad(entry.sets);
+      const newerDate = entry._newerDate ?? entry.sessionDate;
+      const top = topWorkingLoad(sets);
+      if (newerTop > top && top > 0) entry.lastIncreaseOn = newerDate;
+      else {
+        entry._newerTop = top;
+        entry._newerDate = session.sessionDate;
+      }
     }
   }
-  return result;
+  for (const entry of Object.values(result)) {
+    delete entry._newerTop;
+    delete entry._newerDate;
+    if (entry.lastIncreaseOn === undefined) entry.lastIncreaseOn = null;
+  }
+  return result as Record<string, ExerciseHistory>;
 }
 
 /** Weeks at the end of the prior block that set a new block's starting load. */
@@ -209,6 +249,8 @@ export type BuildLiftPlanInput = {
   quadDrop?: QuadDrop | null;
   /** v2.26 rising-pain knee flag on today: holds every leg load. */
   painRising?: boolean;
+  /** The plan's date; enables the v2.28 weekly leg extension cap. */
+  today?: string;
   settings?: ProgramSettings;
 };
 
@@ -309,6 +351,11 @@ function programRow(
     quadDrop: p.part === "legs" ? (input.quadDrop ?? null) : null,
     part: p.part,
     painRising: input.painRising ?? false,
+    increaseBlockedUntil:
+      WEEKLY_CAP_PATTERN.test(p.name) && history?.lastIncreaseOn
+        ? addDaysIso(history.lastIncreaseOn, WEEKLY_CAP_DAYS)
+        : null,
+    today: input.today ?? null,
     settings,
   });
   const pullUp = pullUpLoadCue(p.name, history?.sets ?? [], settings);

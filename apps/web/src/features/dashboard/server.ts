@@ -156,6 +156,9 @@ export async function getDashboardData(): Promise<DashboardData> {
   const recentBody = settledOrNull(recentBodyResult) ?? [];
   const insightData = settledOrNull(insightDataResult);
   const strengthSessions = settledOrNull(strengthSessionsResult) ?? [];
+  // A Watch "strength" workout with no logged sets (core, mobility) is not a
+  // lift: it still feeds strain, but never the lift count or plan ticks.
+  const loggedLifts = strengthSessions.filter((s) => s.sets.length > 0);
   const cardioLast8Weeks = settledOrNull(cardioLast8WeeksResult) ?? [];
   const habitItems = (settledOrNull(habitDefsResult) ?? []).filter(
     (s) => s.kind === "habit",
@@ -195,7 +198,7 @@ export async function getDashboardData(): Promise<DashboardData> {
     weekStart,
     today,
     templates: planTemplates,
-    strengthSessions,
+    strengthSessions: loggedLifts,
     cardioSessions: cardioThisWeek,
   });
   const todayItems = weekPlan.days.find((d) => d.isToday)?.items ?? [];
@@ -226,7 +229,7 @@ export async function getDashboardData(): Promise<DashboardData> {
   const readinessOptions: ReadinessOptions = {
     sleepTargetHours: SLEEP_TARGET_HOURS,
     trimpByDate: trimpByDate ?? undefined,
-    liftDates: strengthSessions.map((s) => s.sessionDate),
+    liftDates: loggedLifts.map((s) => s.sessionDate),
     kneeChecks: (settledOrNull(kneeChecksResult) ?? []).map(
       ({ date, ...check }) => ({ date, check }),
     ),
@@ -235,7 +238,7 @@ export async function getDashboardData(): Promise<DashboardData> {
 
   const trendNotes = buildTrendNotes({
     today,
-    strengthSessions,
+    strengthSessions: loggedLifts,
     cardioSessions: cardioLast8Weeks,
     bodyMetrics: recentBody,
     recovery,

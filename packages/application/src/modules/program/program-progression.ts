@@ -338,6 +338,9 @@ export type SuggestLoadInput = {
   part?: "legs" | "upper";
   /** v2.26 rising-pain knee flag is on today; holds leg loads. */
   painRising?: boolean;
+  /** v2.28 weekly cap: no increase before this date (needs `today`). */
+  increaseBlockedUntil?: IsoDate | null;
+  today?: IsoDate | null;
   settings?: ProgramSettings;
 };
 
@@ -450,6 +453,23 @@ export function suggestLoad(input: SuggestLoadInput): LoadSuggestion {
   const pain = kneePainLock(input);
   if (pain && progressionLock(input) === pain) {
     return { ...result, held: true, heldFor: "knee_pain", reason: pain };
+  }
+  if (
+    result.kind === "increase" &&
+    input.increaseBlockedUntil &&
+    input.today &&
+    input.today < input.increaseBlockedUntil
+  ) {
+    const lastLoad = Math.max(
+      0,
+      ...progressionSets(input.lastSets).map((s) => s.weight ?? 0),
+    );
+    return {
+      load: lastLoad > 0 ? lastLoad : result.load,
+      kind: "same",
+      held: true,
+      reason: `Earned, but leg extension goes up once a week: next increase from ${input.increaseBlockedUntil}.`,
+    };
   }
   return result;
 }

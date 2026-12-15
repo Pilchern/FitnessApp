@@ -369,6 +369,7 @@ describe("buildWeeklyWeightTrend", () => {
           ...three("2026-10-11", 181.0),
         ],
         "2026-10-11",
+        { riseLbPerWeek: 0.5 },
       ).surplusThrottle,
     ).toBe(false);
     expect(
@@ -379,6 +380,7 @@ describe("buildWeeklyWeightTrend", () => {
           ...three("2026-10-11", 181.0),
         ],
         "2026-10-11",
+        { riseLbPerWeek: 0.5 },
       ).surplusThrottle,
     ).toBe(false);
   });

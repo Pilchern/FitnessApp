@@ -879,6 +879,7 @@ export async function getStrengthProgramPlan(
           sleepAverageHours: ctx.sleepAverage,
           quadDrop: ctx.quadDrop,
           painRising: ctx.flagsOn(ctx.today).painRising != null,
+          today: sourcePlan.date,
           settings: ctx.settings,
         });
   return {
@@ -955,6 +956,7 @@ export async function getLinkedLiftPlan(
     sleepAverageHours: ctx.sleepAverage,
     quadDrop: ctx.quadDrop,
     painRising: ctx.flagsOn(lift.sessionDate).painRising != null,
+    today: lift.sessionDate,
     settings: ctx.settings,
   });
 }

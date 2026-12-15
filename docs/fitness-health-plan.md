@@ -261,8 +261,8 @@ Source: owner brief of 2026-12-01 (Galpin, Rusin, Gibala/Joyner, Stamatakis). Ta
 - Live L vs R [computed, LSI = L/R x 100]: DEXA leg lean 19.1 / 21.2 lb = 90.1% (9.9% apart); thigh girth 43 / 47 cm = 91.5% (11/08); crane 90° 521 / 574 N = 90.8% same day, 88.2% vs the right's best 591 N (11/22); single-leg extension 26 / 27 reps at 35 lb = 96.3%.
 - Galpin bands [fact]: size (DEXA lean, girth) under 5% green, 5-10% yellow, over 10% red; function (strength, power, hops) under 10% green, 10-20% yellow, over 20% red. ACL return to sport: LSI 90%+ on quad strength and the hop battery [fact]; LSI overstates recovery when the right leg detrains [fact], so the knee screen also shows crane N per kg of body weight and the left as a % of the right's best.
 - Volume: every single-leg lift already has +1 left set; Block 2 is L 36 vs R 28 sets a week = 129% [computed], above Galpin's +20% [fact]. The program page and the weekly review flag a logged week under 120%.
-- Cutting sports: the `cutting` gate keeps its 100% quad symmetry line and adds the hop battery at 90%+, plus PT and surgeon OK. Max-effort hop tests wait on the new `hop_battery` gate (PT clears).
-- Tests: crane monthly, single-leg extension weekly, thigh girth monthly, DEXA 2027-01-16 and 2027-04-16.
+- [superseded v2.28, section 19] Cutting sports: the `cutting` gate keeps its 100% quad symmetry line and adds the hop battery at 90%+, plus PT and surgeon OK. Max-effort hop tests wait on the new `hop_battery` gate (PT clears).
+- [superseded v2.28, section 19] Tests: crane monthly, single-leg extension weekly, thigh girth monthly, DEXA 2027-01-16 and 2027-04-16.
 
 **Blocks.** The program already runs build/deload by post-op week: holiday deload week 18 (12/21), Block 3 weeks 19-21 (from 12/28), deload + test weeks 22 (1/18), 27 (2/22), 32 (3/29), taper + RTS battery 37-38 (5/3-5/16), RTS from week 39 (gate earliest 5/17). Dates corrected 2026-12-09 to the live week anchor (week 0 = 8/17); they were a week early. That is 3-4 build weeks per deload vs Galpin's 5:1 [fact]; kept, as the more conservative option during graft maturation. Deload = one set off (4 -> 3 = 75% volume [computed]) and no load increase, vs ~70% [fact]. Fixed plate steps (2.5 lb) exceed the +3%/week cap on light loads (2.5 / 35 = 7% [computed]); accepted.
 
@@ -272,7 +272,7 @@ Source: owner brief of 2026-12-01 (Galpin, Rusin, Gibala/Joyner, Stamatakis). Ta
 
 **Readiness.** The Today card adds a multi-day trend [fact, Galpin rules; thresholds inferred]: HRV more than 1 SD under or resting HR more than 1 SD over its own prior-30-day baseline (14+ values) is an off morning. One off morning: ignore. 3 in a row or 4 of the last 6: train lighter (drop a set or 5-10% load, no progression). 7 in a row, or HRV low + resting HR high + energy/soreness/stress worse for 3 mornings: restore day at about 50%. Soreness: 3/10 or less train, over 6 skip the group (existing soreness tap).
 
-**Testing battery** (`/program/tests`): weeks 2026-12-21 (baseline, week 18 deload), 2027-03-29 (week 32 deload + test), 2027-06-21 (week 44, after the program blocks). Owner change 2026-12-09: baseline as early as possible on a deload week, matching the lift plan; the March week moved off a Power B build week. Settings `fitness_test_weeks` holds them. Added synced rows: resting HR 7-day median (under 60 target, 70 flag [inferred floor]) and Apple Watch VO2max (35 floor, 50 target [fact, brief]). Test order: body comp/movement, power, strength, endurance, VO2 last [fact].
+**Testing battery** [weeks superseded v2.28, section 19] (`/program/tests`): weeks 2026-12-21 (baseline, week 18 deload), 2027-03-29 (week 32 deload + test), 2027-06-21 (week 44, after the program blocks). Owner change 2026-12-09: baseline as early as possible on a deload week, matching the lift plan; the March week moved off a Power B build week. Settings `fitness_test_weeks` holds them. Added synced rows: resting HR 7-day median (under 60 target, 70 flag [inferred floor]) and Apple Watch VO2max (35 floor, 50 target [fact, brief]). Test order: body comp/movement, power, strength, endurance, VO2 last [fact].
 
 **Movement screen protocol** (owner unlock 2026-12-09; source of truth `MOVEMENT_SCREEN_PROTOCOL` and `MOVEMENT_SCREEN_THRESHOLDS` in `packages/application/src/modules/program/movement-screen.ts`). Filmed on the test week's Monday, scored offline with `tools/movement-screen`, 0/1/3 logged by hand on `/program/tests`.
 - Setup: phone on a tripod at hip height, about 3 m away, landscape, 60 fps if available; whole body plus about 30 cm of floor in frame; same spot and light every test week; side views with the left (operated) side to the camera; bodyweight only; 5 reps per clip, 2 sets per pattern for repeatability.
@@ -282,7 +282,53 @@ Source: owner brief of 2026-12-01 (Galpin, Rusin, Gibala/Joyner, Stamatakis). Ta
 - Pull: chin-up (bench mount, right leg down), side. Nose at or above the hands at the top, elbow 160° or more in the hang, hip sway 15% of torso length or less.
 - Score: 0 = pain (manual), 1 = any check out of range, 3 = all in range. Limits are untested on real clips [hypothesis]: single-camera angles carry about 5-10° of error. Trend the measured values, not just the score; a change smaller than the gap between the two sets is noise. Not a gate input. Ask PT about squat depth and the knee-drift limits.
 
-**Daily and weekly.** Exercise snacks 4-5 min on office days (habit; VILPA ~4.4 min/day linked to ~26-30% lower mortality [fact, Stamatakis]); weekly review "Week checks" card: 5-4-3-2-1 [fact, Galpin] with the app's day definitions [inferred], conditioning minutes vs ~120, hard minutes, HR recovery, L/R single-leg sets, snack days. Hydration about half body weight in oz a day (~91 oz [computed]) and ~6 oz every 15-20 min on rides. Sleep timing flag: a 6 PM lift of ~85 min ends about 7:30, about 2 h before the 9:30 bedtime, short of the ~6 h guidance [fact; computed]; not fixable without moving lifts.
+**Daily and weekly.** [snacks habit retired v2.28, section 19] Exercise snacks 4-5 min on office days (habit; VILPA ~4.4 min/day linked to ~26-30% lower mortality [fact, Stamatakis]); weekly review "Week checks" card: 5-4-3-2-1 [fact, Galpin] with the app's day definitions [inferred], conditioning minutes vs ~120, hard minutes, HR recovery, L/R single-leg sets, snack days. Hydration about half body weight in oz a day (~91 oz [computed]) and ~6 oz every 15-20 min on rides. Sleep timing flag: a 6 PM lift of ~85 min ends about 7:30, about 2 h before the 9:30 bedtime, short of the ~6 h guidance [fact; computed]; not fixable without moving lifts.
 
 **Fertility (trying to conceive since 2026-09).** No sauna or hot tub [fact, general]; no curcumin [hypothesis/anecdote]; no tongkat, fadogia or ashwagandha without a test-based reason [fact, Galpin]. None are in the current supplement list. Cold plunge is not a concern here.
+
+## 19. Pre-Block-1 review (program v2.28, 2026-12-15) [owner decisions, in session]
+
+Owner unlock: Nick answered a 48-question review one at a time and approved the full change set ("yeah"). Live data migration `20261215120000_program_v2_28_review.sql`. Next plan edits only at test-week reviews (1/18, 2/22, 3/29, 5/3), batched into one version; PT or surgeon instructions, safety holds and bug fixes any time. Supersedes earlier sections where they conflict.
+
+**Knee and rehab**
+- Kneecap pain (since ~12/9): PT says likely healing pain and is not concerned. Slow the ramp: leg extension tops at 20 reps before load rises, at most +2.5 lb a week (engine cap); barbell legs +5 lb a session (was +10); pain up to 3/10 during a set and back to baseline next morning is fine; log knee pain on every leg exercise (field highlighted when empty); hold a lift a week if the left misses reps twice.
+- Gates `plyo_double`, `plyo_single`, `ke_full_range` recorded as PT-cleared (PT programmed hops 11/25). Retest single-leg sit-to-stand in the 12/21 deload week.
+- Block 3 plyos at half sets weeks 19-20; full from week 21 if pain stays at 3/10 or less and settles by next morning.
+- Symmetry gates use the left as a % of the right's best (same-day % shown for reference only).
+- Cutting gate: quad 90%+ of the right's best, hop battery 90%+, ACL-RSI 65+, PT and surgeon OK; earliest 2027-08-17 (12 months). Was 100% quad symmetry, earliest 9 months. Owner goal: reinjury risk as close to zero as possible.
+- Monthly knee battery (~20 min, one Sunday a month): crane both legs, single-leg leg extension, thigh girth, single-leg sit-to-stand, ACL-RSI. App shows what's due after 30 days. Weekly single-leg extension test retired.
+- Golf: confirm with the surgeon after 12/22, then putting/chipping, half swings (lead foot flared 20-30°, soft lead knee) 2-3 weeks, 3/4, full. Lead-Leg Posting Drill at half speed until PT says otherwise. Golf scores stay outside the app.
+- No 2027 events (triathlon, Hyrox, cutting sports before 8/17/2027 are out).
+
+**Strength**
+- Wednesday Good Morning swapped for Barbell RDL 3 x 6-8 from Block 3 (start ~95 lb, +10 lb a week). Friday SL DB RDL stays.
+- Core moved into the lifts (2 exercises at the end of each M/W/F lift); Tue/Thu "Core (after ride)" sessions retired.
+- Live block schedule kept (deload/test weeks 18, 22, 27, 32; taper 37-38), not 12-week blocks.
+
+**Conditioning**
+- Rides stay evenings until Mon 2027-01-04 (remote job start), then mornings; lift and Tue/Thu ride calendar times move to 6:30 AM on 1/3 by a scheduled task. Wake by 6:00.
+- Thursday tempo 35-40 min kept. Zone 2 band 130-145 bpm until a lab CPET (February) sets it.
+- Walk-jog: treadmill at home; stage 1 (1 min jog / 1 min walk x 6) Sundays from 12/20; Thursday walk-jog optional until the kneecap settles.
+- Peloton 10-min test retest in the 1/18 test week, then every 6-8 weeks on test/deload weeks.
+- Full fitness test weeks (Settings `fitness_test_weeks`): 2027-01-18, 2027-03-29, 2027-06-21. The 12/21 deload week keeps only the knee battery and sit-to-stand retest.
+
+**Body composition and nutrition**
+- No food logging. Track the daily weigh-in 7-day average and waist every 14 days.
+- Weight flat (±0.25 lb a week) until the cut.
+- Targets: 17.5% DEXA body fat and ALMI 8.70 by October 2027; January target "hold at or below 23%". Cut starts only when the left quad reaches 90% of the right's best, max 0.75 lb a week, paused if left crane force drops more than 5%.
+- DEXA on demand: scan when progress is clear, and once before the cut.
+- Lift-day mornings from 1/4: water, coffee outside with collagen + vitamin C and ~8 oz coconut water at 6:00, lift at 6:30, Huel + creatine shake (whole milk, coconut water) and supplements after. Non-lift days unchanged.
+
+**Habits, supplements, recovery**
+- Daily habits: steps, sunlight, protein 200 g, ROM check. Retired: exercise snacks, sheet wash. Foundation Training and mobility merge into one 10-min combo on non-lift mornings from 1/4.
+- Steps: two 15-min walks a day (after lunch, after dinner or walk-and-talk); target 8,000.
+- Supplements unchanged (none dropped; magnesium and glycine kept; Huel Black and Brazil nuts added to the list). The list is a reference, no daily ticks.
+- Weekend wake within 45 min of the weekday target (dashboard flags drift).
+- Cold plunge optional: 2-3x a week, 3-5 min, non-lift mornings, no target.
+- Stay on Apple Watch.
+
+**Health**
+- Labs: first full panel with Dr. Mitra in January (nothing drawn yet). Ask for a CPET referral (February).
+- Blood pressure: logged in Apple Health from the week of 12/21; the app ingests new readings (7-day average, AM/PM, flag at 130/80+). Old BP tracker stays as an archive.
+- Longevity tests added to the battery: single-leg balance eyes closed (L/R) and max dead hang; sit-to-rise once kneeling is cleared.
 

@@ -194,19 +194,14 @@ export function latestValue(
 /**
  * The quad LSI denominator for one test day. `rightHistory` is the right
  * leg's best per test day, oldest first, up to and including this day.
- * Same-day right once the last 3 days spread under 65 N, else the best
- * right reading to date.
+ * v2.28 (owner, 2026-12-15): always the right leg's best to date, because the
+ * right weakens with less use and a same-day ratio overstates recovery
+ * (Wellsandt 2017). Same-day left and right peaks still show beside it.
  */
 export function quadLsiDenominator(
   rightHistory: number[],
-  sameDayRight: number | null,
+  _sameDayRight: number | null,
 ): { denominator: number | null; basis: LsiBasis } {
-  const recent = rightHistory.slice(-RIGHT_SETTLED_TEST_DAYS);
-  const settled =
-    sameDayRight != null &&
-    recent.length >= RIGHT_SETTLED_TEST_DAYS &&
-    Math.max(...recent) - Math.min(...recent) < RIGHT_SETTLED_SPREAD_N;
-  if (settled) return { denominator: sameDayRight, basis: "same_day" };
   return {
     denominator: rightHistory.length > 0 ? Math.max(...rightHistory) : null,
     basis: "right_best",
@@ -391,6 +386,34 @@ export function legExtensionSymmetry(tests: KneeTest[]): LegExtensionReading[] {
 export const ACL_RSI_EVERY_DAYS = 30;
 
 /** True when no ACL-RSI score is on file from the last 30 days. */
+/** v2.28 monthly knee battery: due when a test has no row in this many days. */
+export const MONTHLY_BATTERY_DAYS = 30;
+
+const MONTHLY_BATTERY: { label: string; types: string[] }[] = [
+  { label: "Crane (both legs)", types: ["quad_iso_90"] },
+  {
+    label: "Single-leg leg extension",
+    types: ["sl_leg_ext_reps", "sl_leg_ext_load", "sl_leg_ext"],
+  },
+  { label: "Thigh girth", types: ["thigh_girth"] },
+  { label: "Single-leg sit-to-stand", types: ["single_leg_sit_to_stand"] },
+  { label: "ACL-RSI", types: ["acl_rsi"] },
+];
+
+/** Labels of monthly battery tests with no result in the last 30 days. */
+export function monthlyBatteryDue(tests: KneeTest[], today: IsoDate): string[] {
+  const since = addDays(today, -MONTHLY_BATTERY_DAYS);
+  return MONTHLY_BATTERY.filter(
+    (item) =>
+      !tests.some(
+        (t) =>
+          item.types.includes(t.testType) &&
+          t.testDate > since &&
+          t.testDate <= today,
+      ),
+  ).map((item) => item.label);
+}
+
 export function aclRsiDue(tests: KneeTest[], today: IsoDate) {
   const last = latestValue(tests, "acl_rsi", today);
   return !last || last.date <= addDays(today, -ACL_RSI_EVERY_DAYS);

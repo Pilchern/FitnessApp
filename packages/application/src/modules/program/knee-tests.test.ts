@@ -176,18 +176,18 @@ describe("quad LSI denominator: right best until the right settles", () => {
     });
   });
 
-  it("switches to the same-day right once the last 3 spread under 65 N", () => {
+  it("v2.28: keeps the right's best even once the right has settled", () => {
     const tests = [
       ...crane("2026-10-04", [200], [600]),
       ...crane("2026-10-11", [300], [500]),
       ...crane("2026-10-18", [400], [520]),
       ...crane("2026-10-25", [450], [540]),
     ];
-    // Last 3 right days 500 / 520 / 540: spread 40 N, settled.
+    // Last 3 right days 500 / 520 / 540 are settled, but the best is 600.
     expect(quadLsiByDate(tests).at(-1)).toMatchObject({
-      lsi: 83.3,
-      denominator: 540,
-      basis: "same_day",
+      lsi: 75,
+      denominator: 600,
+      basis: "right_best",
     });
   });
 

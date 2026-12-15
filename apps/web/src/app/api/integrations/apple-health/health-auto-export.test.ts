@@ -3,6 +3,7 @@ import {
   dedupeOverlappingRides,
   hardMinutesFromHeartRate,
   intervalOutputsFromPower,
+  mapBloodPressure,
   mapHealthAutoExport,
   mapWalkingDays,
   walkingDaysFromTests,
@@ -1120,5 +1121,41 @@ describe("tempo rides and hard minutes (program v2.23)", () => {
     ).workouts;
     expect(w?.session_kind).toBe("zone2");
     expect(w).not.toHaveProperty("hard_minutes");
+  });
+});
+
+describe("mapBloodPressure", () => {
+  it("keeps plausible readings at their wall-clock time", () => {
+    const readings = mapBloodPressure([
+      {
+        name: "blood_pressure",
+        units: "mmHg",
+        data: [
+          { date: "2026-12-21 07:05:00 -0600", systolic: 122, diastolic: 78 },
+          {
+            date: "2026-12-21 19:40:00 -0600",
+            systolic: 118.4,
+            diastolic: 75.6,
+          },
+          { date: "2026-12-21 20:00:00 -0600", systolic: 70, diastolic: 90 },
+          { date: "2026-12-21 21:00:00 -0600", systolic: 300, diastolic: 90 },
+        ],
+      },
+      { name: "step_count", data: [{ date: "2026-12-21", qty: 5000 }] },
+    ]);
+    expect(readings).toEqual([
+      {
+        measuredLocal: "2026-12-21T07:05:00",
+        systolic: 122,
+        diastolic: 78,
+        pulse: null,
+      },
+      {
+        measuredLocal: "2026-12-21T19:40:00",
+        systolic: 118,
+        diastolic: 76,
+        pulse: null,
+      },
+    ]);
   });
 });

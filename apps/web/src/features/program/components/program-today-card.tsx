@@ -4,7 +4,7 @@ import type {
   ProgramSessionView,
   ProgramToday,
 } from "../types";
-import { AdherenceBanners, Scorecard, StreakLine } from "./adherence";
+import { AdherenceBanners, Scorecard, StreakLine, WeekLine } from "./adherence";
 import { STATUS_LABEL, dayShort } from "../helpers";
 import { KneeCheckPanel } from "./knee-check-panel";
 import { SorenessPanel } from "./soreness-panel";
@@ -492,6 +492,7 @@ export function ProgramTodayCard({
 
       {detailed && liftPending ? <WarmUpBlock today={today} /> : null}
 
+      {snapshot ? <WeekLine snapshot={snapshot} /> : null}
       {snapshot ? <AdherenceBanners snapshot={snapshot} /> : null}
 
       {today.makeUps.map((m) => (

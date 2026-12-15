@@ -972,10 +972,12 @@ export function StrengthQuickForm({
                             className={`h-10 w-12 rounded-xl border bg-white text-center text-base text-ink ${
                               Number(first.painDuring) > 3
                                 ? "border-ember"
-                                : "border-ink/10"
+                                : (first.painDuring ?? "") === ""
+                                  ? "border-amber-400 bg-amber-50"
+                                  : "border-ink/10"
                             }`}
                             inputMode="numeric"
-                            placeholder="–"
+                            placeholder="0-10"
                             aria-label={`Knee pain during ${group.name}, worst set, 0 to 10`}
                             value={first.painDuring ?? ""}
                             onChange={(event) => {

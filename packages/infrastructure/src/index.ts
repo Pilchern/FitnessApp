@@ -11,6 +11,7 @@ export * from "./repositories/integration-status-repository";
 export * from "./repositories/raw-import-event-repository";
 export * from "./repositories/nutrition-log-repository";
 export * from "./repositories/overnight-sample-repository";
+export * from "./repositories/blood-pressure-repository";
 export * from "./repositories/recovery-checkin-repository";
 export * from "./repositories/shared";
 export * from "./repositories/strength-session-repository";
