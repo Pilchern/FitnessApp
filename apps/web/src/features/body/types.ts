@@ -1,5 +1,6 @@
 import type {
   AdjustedBodyFat,
+  BloodPressureSummary,
   BodyMetricSummary,
   SparseTrendPoint,
   WeeklyWeightTrend,
@@ -8,6 +9,8 @@ import type { BodyMetric, DexaScan } from "@fitness-app/domain";
 
 export type BodyPageData = {
   metrics: BodyMetric[];
+  /** Home blood pressure, last 7 days (Apple Health). */
+  bloodPressure: BloodPressureSummary;
   latestDexa: DexaScan | null;
   /** Withings 7-day average + the latest DEXA offset; an estimate. */
   adjustedBodyFat: AdjustedBodyFat | null;

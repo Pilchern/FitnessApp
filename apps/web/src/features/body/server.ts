@@ -9,7 +9,10 @@ import {
   dexaAdjustedBodyFat,
   dexaCalibrations,
   getZonedDate,
+  summarizeBloodPressure,
+  withoutBodyFatOutliers,
 } from "@fitness-app/application";
+import { createBloodPressureRepository } from "@/lib/server/integrations";
 import { requireCurrentUser } from "@/lib/server/auth";
 import {
   createCoreServices,
@@ -17,16 +20,24 @@ import {
 } from "@/lib/server/services";
 import type { BodyPageData } from "./types";
 
+function shiftIso(isoDate: string, days: number) {
+  const d = new Date(`${isoDate}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
 export async function getBodyPageData(
   editMetricId?: string,
 ): Promise<BodyPageData> {
   const user = await requireCurrentUser();
   const { bodyMetricService, dexaScanService } = await createCoreServices();
-  const [metrics, profile, scans] = await Promise.all([
+  const [rawMetrics, profile, scans] = await Promise.all([
     bodyMetricService.listByDateRange({ userId: user.id }),
     getCachedUserProfile(user.id),
     dexaScanService.list(user.id),
   ]);
+  // Bad scale (BIA) body-fat reads are hidden from summaries and trends.
+  const metrics = withoutBodyFatOutliers(rawMetrics);
   // getZonedDate's UTC fields hold the user's local date (see dashboard).
   const today = getZonedDate(profile?.timezone || "UTC")
     .toISOString()
@@ -37,9 +48,18 @@ export async function getBodyPageData(
     : null;
 
   const calibrations = dexaCalibrations(scans, metrics);
+  const bloodPressure = summarizeBloodPressure(
+    await createBloodPressureRepository().listBetween(
+      user.id,
+      `${shiftIso(today, -6)}T00:00:00`,
+      `${shiftIso(today, 1)}T00:00:00`,
+    ),
+    today,
+  );
 
   return {
-    metrics,
+    metrics: rawMetrics,
+    bloodPressure,
     latestDexa: scans.at(-1) ?? null,
     adjustedBodyFat: dexaAdjustedBodyFat(calibrations, metrics, today),
     summary: buildBodyMetricSummary(metrics),

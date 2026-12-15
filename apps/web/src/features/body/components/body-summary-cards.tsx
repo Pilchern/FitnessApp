@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type {
   AdjustedBodyFat,
+  BloodPressureSummary,
   BodyMetricSummary,
   WeeklyWeightTrend,
 } from "@fitness-app/application";
@@ -19,13 +20,25 @@ type BodySummaryCardsProps = {
   weeklyWeight: WeeklyWeightTrend;
   latestDexa: DexaScan | null;
   adjustedBodyFat: AdjustedBodyFat | null;
+  bloodPressure: BloodPressureSummary;
 };
+
+function bpHint(bp: BloodPressureSummary) {
+  const parts = [`${bp.week?.count ?? 0} readings`];
+  if (bp.morning)
+    parts.push(`AM ${bp.morning.systolic}/${bp.morning.diastolic}`);
+  if (bp.evening)
+    parts.push(`PM ${bp.evening.systolic}/${bp.evening.diastolic}`);
+  if (bp.flagged) parts.push("at or above 130/80");
+  return parts.join(" · ");
+}
 
 export function BodySummaryCards({
   summary,
   weeklyWeight,
   latestDexa,
   adjustedBodyFat,
+  bloodPressure,
 }: BodySummaryCardsProps) {
   return (
     <section className="rounded-[1.75rem] border border-ink/10 bg-white/80 p-6 shadow-panel">
@@ -74,6 +87,14 @@ export function BodySummaryCards({
               hint={`${formatBodyDate(latestDexa.scanDate)} scan · open DEXA`}
             />
           </Link>
+        ) : null}
+        {bloodPressure.week ? (
+          <SummaryStatCard
+            label="Blood pressure (7-day)"
+            value={`${bloodPressure.week.systolic}/${bloodPressure.week.diastolic}`}
+            hint={bpHint(bloodPressure)}
+            tone={bloodPressure.flagged ? "alert" : "default"}
+          />
         ) : null}
         {summary.latestMuscleMassLb != null ? (
           <SummaryStatCard

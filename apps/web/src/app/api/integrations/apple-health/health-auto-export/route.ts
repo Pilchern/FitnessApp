@@ -5,6 +5,7 @@ import {
   createAppleHealthSleepOrchestrator,
   createAppleHealthWebhookSecretLookup,
   createAppleHealthWorkoutOrchestrator,
+  createBloodPressureRepository,
   createOvernightMetricsService,
 } from "@/lib/server/integrations";
 import { hasAppleHealthServerEnv } from "@/lib/server/env";
@@ -270,7 +271,8 @@ export async function POST(request: NextRequest) {
     mapped.workouts.length > MAX_WEBHOOK_ITEMS ||
     mapped.strengthWorkouts.length > MAX_WEBHOOK_ITEMS ||
     mapped.nutrition.length > MAX_WEBHOOK_ITEMS ||
-    mapped.walking.length > MAX_WEBHOOK_ITEMS
+    mapped.walking.length > MAX_WEBHOOK_ITEMS ||
+    mapped.bloodPressure.length > MAX_WEBHOOK_ITEMS
   ) {
     return NextResponse.json(
       { ok: false, error: "too_many_items" },
@@ -327,6 +329,14 @@ export async function POST(request: NextRequest) {
 
     const walking = await syncWalking(userId, mapped.walking);
 
+    if (mapped.bloodPressure.length > 0) {
+      await createBloodPressureRepository().upsertMany(
+        userId,
+        "apple_health",
+        mapped.bloodPressure,
+      );
+    }
+
     const habitsCompleted = await completeStepHabits(
       userId,
       mapped.dailyMetrics,
@@ -350,6 +360,7 @@ export async function POST(request: NextRequest) {
       workouts: workouts?.processedItemCount ?? 0,
       nutrition: nutrition?.processedItemCount ?? 0,
       walking,
+      bloodPressure: mapped.bloodPressure.length,
       habitsCompleted: habitsCompleted + daylightHabitsCompleted,
       strengthMerged,
     });

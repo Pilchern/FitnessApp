@@ -1,6 +1,5 @@
 import {
   createRecoveryCheckinAction,
-  logSupplementsAction,
   updateRecoveryCheckinAction,
 } from "../actions";
 import { PageHeader } from "@/components/shared/page-header";
@@ -9,7 +8,6 @@ import { RecoveryCheckinList } from "./recovery-checkin-list";
 import { RecoveryQuickForm } from "./recovery-quick-form";
 import { RecoverySummaryCards } from "./recovery-summary-cards";
 import { RecoveryTrendSection } from "./recovery-trend-section";
-import { SupplementChecklist } from "./supplement-checklist";
 
 type RecoveryScreenProps = {
   editCheckinId?: string;
@@ -50,12 +48,19 @@ export async function RecoveryScreen({
 
       <RecoverySummaryCards summary={data.summary} />
 
-      <SupplementChecklist
-        supplements={data.activeSupplements}
-        takenSupplementIds={data.supplementsTakenToday}
-        logDate={data.todayIsoDate}
-        action={logSupplementsAction}
-      />
+      {/* v2.28: supplements are a reference list, not daily ticks. */}
+      <section className="rounded-2xl border border-black/5 bg-white p-4">
+        <h2 className="text-sm font-semibold">Supplement stack</h2>
+        {data.activeSupplements.length === 0 ? (
+          <p className="mt-2 text-sm text-black/60">No supplements listed.</p>
+        ) : (
+          <ul className="mt-2 space-y-1 text-sm">
+            {data.activeSupplements.map((supplement) => (
+              <li key={supplement.id}>{supplement.name}</li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <RecoveryTrendSection
         sleepTrend={data.sleepTrend}

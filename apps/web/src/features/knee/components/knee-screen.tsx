@@ -10,7 +10,6 @@ import {
   latestHq,
   latestValue,
   lsiPct,
-  RIGHT_SETTLED_SPREAD_N,
   RTS_LSI,
   SYMMETRY_BANDS,
   type CraneRelative,
@@ -375,8 +374,11 @@ export async function KneeScreen() {
             {l.lsi != null ? (
               <span className="block text-xs text-ink/60">
                 {l.basis === "right_best"
-                  ? `Denominator: best-ever R, ${l.denominator} N (the right's last 3 test days spread ${RIGHT_SETTLED_SPREAD_N} N or more).`
+                  ? `Denominator: the right's best to date, ${l.denominator} N.`
                   : `Denominator: same-day R best of 3, ${l.denominator} N.`}
+                {l.left != null && l.right != null && l.right > 0
+                  ? ` Same-day L/R ${Math.round((l.left / l.right) * 1000) / 10}% (reference only).`
+                  : null}
               </span>
             ) : null}
           </p>
@@ -400,9 +402,9 @@ export async function KneeScreen() {
         ) : null}
         <LsiTrend points={data.trend} targets={data.lsiTargets} />
         <p className="mt-1 text-xs text-ink/50">
-          Best of 3 per side, both apps. R is the right&apos;s best to date
-          until its last 3 tests spread under {RIGHT_SETTLED_SPREAD_N} N, then
-          that day&apos;s. Lines: {data.lsiTargets.join(" / ")}%.
+          Best of 3 per side, both apps. LSI divides by the right&apos;s best to
+          date (the right weakens with less use, so same-day overstates
+          recovery). Lines: {data.lsiTargets.join(" / ")}%.
         </p>
       </section>
 

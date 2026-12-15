@@ -5,6 +5,7 @@ import type {
   AppleHealthWorkoutPayload,
 } from "@fitness-app/jobs";
 import type {
+  BloodPressureReading,
   OvernightMetric,
   OvernightSample,
   WatchStrengthWorkout,
@@ -60,6 +61,9 @@ type HaeMetricPoint = {
   inBedEnd?: string;
   sleepStart?: string;
   sleepEnd?: string;
+  /** blood_pressure points carry both numbers on one point. */
+  systolic?: number;
+  diastolic?: number;
 };
 
 type HaeMetric = { name?: string; units?: string; data?: HaeMetricPoint[] };
@@ -110,6 +114,8 @@ export type MappedHealthAutoExport = {
   nutrition: AppleHealthNutritionPayload[];
   /** Walking asymmetry and speed per day, for the knee gates. */
   walking: WalkingDay[];
+  /** Home blood pressure readings (entered in the Health app). */
+  bloodPressure: BloodPressureReading[];
 };
 
 /** HealthKit names: Traditional/Functional Strength Training, Core Training. */
@@ -1260,5 +1266,39 @@ export function mapHealthAutoExport(
     overnightSamples,
     nutrition: mapNutrition(body.data?.metrics ?? []),
     walking: mapWalkingDays(body.data?.metrics ?? []),
+    bloodPressure: mapBloodPressure(body.data?.metrics ?? []),
   };
+}
+
+/**
+ * Health Auto Export's "blood_pressure" metric: one point per reading with
+ * systolic and diastolic (mmHg). Implausible pairs are dropped; duplicates
+ * at the same minute keep the last.
+ */
+export function mapBloodPressure(metrics: HaeMetric[]): BloodPressureReading[] {
+  const byTime = new Map<string, BloodPressureReading>();
+  for (const metric of metrics) {
+    if ((metric.name ?? "").toLowerCase() !== "blood_pressure") continue;
+    for (const point of metric.data ?? []) {
+      const at = toLocalDateTime(point.date);
+      const sys = point.systolic;
+      const dia = point.diastolic;
+      if (!at || !isFiniteNumber(sys) || !isFiniteNumber(dia)) continue;
+      const systolic = Math.round(sys);
+      const diastolic = Math.round(dia);
+      if (
+        systolic < 60 ||
+        systolic > 260 ||
+        diastolic < 30 ||
+        diastolic > 160
+      ) {
+        continue;
+      }
+      if (systolic <= diastolic) continue;
+      byTime.set(at, { measuredLocal: at, systolic, diastolic, pulse: null });
+    }
+  }
+  return [...byTime.values()].sort((a, b) =>
+    a.measuredLocal.localeCompare(b.measuredLocal),
+  );
 }

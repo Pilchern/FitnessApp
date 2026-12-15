@@ -31,6 +31,7 @@ export async function BodyScreen({
         weeklyWeight={data.weeklyWeight}
         latestDexa={data.latestDexa}
         adjustedBodyFat={data.adjustedBodyFat}
+        bloodPressure={data.bloodPressure}
       />
 
       {error ? (

@@ -8,6 +8,7 @@ import {
   OvernightMetricsService,
 } from "@fitness-app/application";
 import {
+  SupabaseBloodPressureRepository,
   SupabaseBodyMetricRepository,
   SupabaseCardioSessionRepository,
   SupabaseDailyActivityMetricRepository,
@@ -99,6 +100,11 @@ export function createOvernightMetricsService() {
     new SupabaseOvernightSampleRepository(client),
     new SupabaseRecoveryCheckinRepository(client),
   );
+}
+
+/** Home blood pressure from Health Auto Export. Admin client: no user session. */
+export function createBloodPressureRepository() {
+  return new SupabaseBloodPressureRepository(createSupabaseAdminClient());
 }
 
 export function createAppleHealthDailyMetricsOrchestrator() {

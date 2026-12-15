@@ -111,7 +111,16 @@ export function AdherenceBanners({
           it on Body →
         </Link>
       ) : null}
-      {snapshot.aclRsiDue ? (
+      {snapshot.testsDue.length > 0 ? (
+        <Link
+          href="/program/knee"
+          className="block rounded-2xl border border-ink/10 bg-sand/60 px-4 py-2 text-xs text-ink/75"
+        >
+          Monthly knee battery due: {snapshot.testsDue.join(", ")}. Log it on
+          Knee tests →
+        </Link>
+      ) : null}
+      {snapshot.aclRsiDue && !snapshot.testsDue.includes("ACL-RSI") ? (
         <Link
           href="/program/knee"
           className="block rounded-2xl border border-ink/10 bg-sand/60 px-4 py-2 text-xs text-ink/75"
@@ -129,6 +138,58 @@ export function StreakLine({ snapshot }: { snapshot: AdherenceSnapshot }) {
       Streaks: {snapshot.liftStreakWeeks} full leg week
       {snapshot.liftStreakWeeks === 1 ? "" : "s"} · {snapshot.romStreakDays} ROM
       day{snapshot.romStreakDays === 1 ? "" : "s"}
+    </p>
+  );
+}
+
+/** Behind pace: fewer done than the share of the week already gone. */
+export function behindPace(
+  done: number | null,
+  target: number | null,
+  dayIndex: number,
+) {
+  if (done == null || target == null || target <= 0) return false;
+  return done < Math.floor((target * (dayIndex + 1)) / 7);
+}
+
+/** v2.28 one-line week scoreboard, amber where a count is behind pace. */
+export function WeekLine({ snapshot }: { snapshot: AdherenceSnapshot }) {
+  const { adherence, weekLine } = snapshot;
+  const item = (label: string, done: number | null, target: number | null) => (
+    <span
+      className={
+        behindPace(done, target, weekLine.dayIndex)
+          ? "font-semibold text-amber-700"
+          : "text-ink/75"
+      }
+    >
+      {label} {done ?? "–"}/{target ?? "–"}
+    </span>
+  );
+  const change = weekLine.weightChangeLb;
+  return (
+    <p className="flex flex-wrap gap-x-2 gap-y-1 rounded-2xl border border-ink/10 bg-white px-4 py-2 text-xs tabular-nums">
+      <span className="font-semibold text-ink">This week:</span>
+      {item("Lifts", adherence.lifts.done, adherence.lifts.target)}
+      <span className="text-ink/40">·</span>
+      {item("Rides", adherence.rides.done, adherence.rides.target)}
+      <span className="text-ink/40">·</span>
+      <span className="text-ink/75">Run {weekLine.runs}/1</span>
+      <span className="text-ink/40">·</span>
+      <span className="text-ink/75">
+        Steps avg{" "}
+        {weekLine.stepsAvg != null
+          ? weekLine.stepsAvg.toLocaleString("en-US")
+          : "–"}
+      </span>
+      <span className="text-ink/40">·</span>
+      <span className="text-ink/75">
+        Weight 7-day{" "}
+        {weekLine.weightAvgLb != null ? weekLine.weightAvgLb.toFixed(1) : "–"}
+        {change != null
+          ? ` (${change > 0 ? "+" : ""}${change.toFixed(1)})`
+          : ""}
+      </span>
     </p>
   );
 }

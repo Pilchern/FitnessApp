@@ -7,6 +7,9 @@
  * missing data is never reported as a drop.
  */
 
+/** v2.28 (owner, 2026-12-15): weekend wake within 45 min of the target. */
+const WEEKEND_WAKE_SLACK_MINUTES = 45;
+
 export type TrendNoteTone = "positive" | "neutral" | "attention";
 
 export type TrendNote = {
@@ -276,6 +279,19 @@ function wakeNote(input: TrendNoteInput): TrendNote | null {
     )
     .map((r) => minutesOfDay(r.wakeTimeLocal!));
   if (wakes.length < 4) return null;
+  // v2.28: weekend wake no more than 45 min past the target.
+  const weekendLate = input.wakeTarget
+    ? input.recovery.filter((r) => {
+        if (r.wakeTimeLocal == null) return false;
+        if (r.checkinDate < start || r.checkinDate > input.today) return false;
+        const day = new Date(`${r.checkinDate}T12:00:00Z`).getUTCDay();
+        return (
+          (day === 0 || day === 6) &&
+          minutesOfDay(r.wakeTimeLocal) >
+            minutesOfDay(input.wakeTarget!) + WEEKEND_WAKE_SLACK_MINUTES
+        );
+      }).length
+    : 0;
   const earliest = Math.min(...wakes);
   const latest = Math.max(...wakes);
   const spread = latest - earliest;
@@ -284,10 +300,17 @@ function wakeNote(input: TrendNoteInput): TrendNote | null {
   if (input.wakeTarget) {
     const target = minutesOfDay(input.wakeTarget);
     const onTarget = wakes.filter((w) => Math.abs(w - target) <= 30).length;
+    const weekend =
+      weekendLate > 0
+        ? ` Weekend wake past ${formatClock(target + WEEKEND_WAKE_SLACK_MINUTES)} on ${weekendLate} day${weekendLate === 1 ? "" : "s"}.`
+        : "";
     return {
       key: "wake",
-      tone: onTarget === wakes.length ? "positive" : "attention",
-      text: `Up within 30 min of ${formatClock(target)} on ${onTarget} of ${wakes.length} days this week (${range}).`,
+      tone:
+        onTarget === wakes.length && weekendLate === 0
+          ? "positive"
+          : "attention",
+      text: `Up within 30 min of ${formatClock(target)} on ${onTarget} of ${wakes.length} days this week (${range}).${weekend}`,
     };
   }
   return {

@@ -143,6 +143,42 @@ export function buildBodyWaistTrend(metrics: BodyMetric[]) {
   );
 }
 
+/** Scale body fat this far from the 14-day median is a bad BIA read. */
+export const BODY_FAT_OUTLIER_POINTS = 3;
+
+function median(values: number[]) {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2
+    ? sorted[mid]!
+    : (sorted[mid - 1]! + sorted[mid]!) / 2;
+}
+
+/**
+ * The metrics with implausible scale body-fat readings blanked (weight and
+ * the rest of the row are kept). A reading is dropped when it sits more than
+ * BODY_FAT_OUTLIER_POINTS from the median of scale readings within 7 days
+ * either side; with fewer than 3 readings in that window nothing is judged.
+ */
+export function withoutBodyFatOutliers(metrics: BodyMetric[]): BodyMetric[] {
+  const scale = metrics.filter(
+    (m) => m.source.sourceType !== "manual" && m.bodyFatPct != null,
+  );
+  const dayNumber = (iso: string) =>
+    Date.parse(`${iso}T12:00:00Z`) / 86_400_000;
+  return metrics.map((m) => {
+    if (m.source.sourceType === "manual" || m.bodyFatPct == null) return m;
+    const day = dayNumber(m.measuredOn);
+    const window = scale
+      .filter((o) => Math.abs(dayNumber(o.measuredOn) - day) <= 7)
+      .map((o) => o.bodyFatPct as number);
+    if (window.length < 3) return m;
+    return Math.abs(m.bodyFatPct - median(window)) > BODY_FAT_OUTLIER_POINTS
+      ? { ...m, bodyFatPct: null }
+      : m;
+  });
+}
+
 export function buildBodyFatTrend(metrics: BodyMetric[]) {
   return buildSparseTrendSeries(
     metrics,
@@ -153,7 +189,7 @@ export function buildBodyFatTrend(metrics: BodyMetric[]) {
 }
 
 /** Plan doc, nutrition: flag when the 7-day average climbs faster than this two weeks running. */
-export const SURPLUS_THROTTLE_LB_PER_WEEK = 0.5;
+export const SURPLUS_THROTTLE_LB_PER_WEEK = 0.25;
 
 /**
  * Weigh-ins each 7-day window needs before the throttle can fire. Single

@@ -154,7 +154,8 @@ describe("buildTrendNotes", () => {
     expect(note).toEqual({
       key: "wake",
       tone: "attention",
-      text: "Up within 30 min of 6:30 AM on 3 of 4 days this week (6:10 AM to 7:37 AM).",
+      // Sun 10/11 at 7:37 is past the 45-min weekend slack (v2.28).
+      text: "Up within 30 min of 6:30 AM on 3 of 4 days this week (6:10 AM to 7:37 AM). Weekend wake past 7:15 AM on 1 day.",
     });
   });
 

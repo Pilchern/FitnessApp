@@ -238,6 +238,17 @@ export type AdherenceSnapshot = {
   lastWaistOn: string | null;
   /** No ACL-RSI score in the last 30 days. */
   aclRsiDue: boolean;
+  /** v2.28 monthly knee battery items with no result in 30 days. */
+  testsDue: string[];
+  /** v2.28 one-line week scoreboard (lifts and rides come from adherence). */
+  weekLine: {
+    /** 0 on the program week's first day. */
+    dayIndex: number;
+    runs: number;
+    stepsAvg: number | null;
+    weightAvgLb: number | null;
+    weightChangeLb: number | null;
+  };
 };
 
 export type WeeklyReviewData = {

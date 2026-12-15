@@ -9,6 +9,8 @@ import {
   dayStreak,
   executionBanner,
   kneeReadinessStatus,
+  monthlyBatteryDue,
+  MONTHLY_BATTERY_DAYS,
   kneeTestSummary,
   latestValue,
   legExerciseIndex,
@@ -169,30 +171,45 @@ export async function getAdherenceSnapshot(): Promise<AdherenceSnapshot | null> 
     program.weekAnchorDate,
     firstProgramWeek(program),
   ).start;
-  const { bodyMetricService, programService } = await createCoreServices();
-  const [activity, body, checkins, rsiTests] = await Promise.all([
-    loadActivity(
-      user.id,
-      program,
-      firstStart < today ? firstStart : today,
-      today,
-    ),
-    bodyMetricService.listByDateRange({
-      userId: user.id,
-      startDate: addDays(today, -WAIST_LOOKBACK_DAYS),
-      endDate: today,
-    }),
-    programService.listWeeklyCheckins(user.id, info.weekStart, info.weekStart),
-    programService.listKneeTests(
-      user.id,
-      addDays(today, -ACL_RSI_EVERY_DAYS),
-      today,
-    ),
-  ]);
+  const { bodyMetricService, programService, dailyActivityService } =
+    await createCoreServices();
+  const [activity, body, checkins, rsiTests, daily, checkoffs] =
+    await Promise.all([
+      loadActivity(
+        user.id,
+        program,
+        firstStart < today ? firstStart : today,
+        today,
+      ),
+      bodyMetricService.listByDateRange({
+        userId: user.id,
+        startDate: addDays(today, -WAIST_LOOKBACK_DAYS),
+        endDate: today,
+      }),
+      programService.listWeeklyCheckins(
+        user.id,
+        info.weekStart,
+        info.weekStart,
+      ),
+      programService.listKneeTests(
+        user.id,
+        addDays(today, -Math.max(ACL_RSI_EVERY_DAYS, MONTHLY_BATTERY_DAYS)),
+        today,
+      ),
+      dailyActivityService.listByDateRange({
+        userId: user.id,
+        startDate: addDays(today, -6),
+        endDate: today,
+      }),
+      programService.listCheckoffs(user.id, info.weekStart, today),
+    ]);
   const weekDates = Array.from({ length: 7 }, (_, i) =>
     addDays(info.weekStart, i),
   );
   const checkin = checkins[0] ?? null;
+  const steps = daily
+    .map((d) => d.steps)
+    .filter((n): n is number => n != null && n > 0);
   const adherence = weekAdherence({
     weekDates,
     liftDates: activity.liftDates,
@@ -230,6 +247,17 @@ export async function getAdherenceSnapshot(): Promise<AdherenceSnapshot | null> 
       lastWaist.measuredOn <= addDays(today, -settings.waistEveryDays),
     lastWaistOn: lastWaist?.measuredOn ?? null,
     aclRsiDue: aclRsiDue(rsiTests, today),
+    testsDue: monthlyBatteryDue(rsiTests, today),
+    weekLine: {
+      dayIndex: Math.max(0, weekDates.indexOf(today)),
+      runs: walkJogCheckoffRuns(program, checkoffs).length,
+      stepsAvg:
+        steps.length > 0
+          ? Math.round(steps.reduce((a, b) => a + b, 0) / steps.length)
+          : null,
+      weightAvgLb: trend.sevenDayAvgLb,
+      weightChangeLb: trend.weekOverWeekLb,
+    },
   };
 }
 

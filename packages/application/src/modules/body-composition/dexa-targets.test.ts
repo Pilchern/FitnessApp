@@ -30,9 +30,10 @@ describe("dexaTargetProgress", () => {
       progressPct: 0,
     });
     expect(rows.leg_lean_lsi).toMatchObject({ current: 90.1, progressPct: 0 });
+    // v2.28: the Jan 2027 target is "hold at or under 23%", already met.
     expect(rows.dexa_bf).toMatchObject({
       current: 22.8,
-      next: { value: 21.5 },
+      next: { value: 17.5 },
     });
     // VAT 0.09 is under the 0.25 ceiling.
     expect(rows.vat).toMatchObject({ current: 0.09, next: null });
