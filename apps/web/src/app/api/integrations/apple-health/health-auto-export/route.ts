@@ -77,7 +77,12 @@ async function reject(
     await recordAppleHealthWebhookRejection(userId, {
       status,
       code: String(body.limit ?? body.error),
-      message: body.error,
+      message:
+        body.receivedBytes != null
+          ? `${body.error} (${body.receivedBytes} bytes, max ${body.maxBytes})`
+          : body.count != null
+            ? `${body.error} (${body.stream}: ${body.count}, max ${body.max})`
+            : body.error,
     });
   }
   return NextResponse.json({ ok: false, ...body }, { status });

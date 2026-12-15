@@ -13,13 +13,13 @@ export const MAX_WEBHOOK_BODY_BYTES = 256 * 1024;
 
 /**
  * Health Auto Export's cap. Its metrics export at Default grouping carries
- * raw samples (heart rate, active energy) and runs ~300 KB a day, so a
- * manual or foreground run of a few days is well past 256 KB. Kept under
- * Vercel's 4.5 MB request limit, and only read after the bearer token has
- * been checked from the headers, so the larger allocation serves
- * authenticated callers only.
+ * raw samples, and one batched request on 2026-12-15 was 3.99 MB, so the cap
+ * sits just under Vercel's 4.5 MB request limit (a larger body is refused by
+ * the platform before this code runs, and is not logged). It is only read
+ * after the bearer token has been checked from the headers, so the larger
+ * allocation serves authenticated callers only.
  */
-export const HAE_MAX_BODY_BYTES = 3 * 1024 * 1024;
+export const HAE_MAX_BODY_BYTES = 4.25 * 1024 * 1024;
 
 /**
  * Largest number of records accepted in one webhook post.

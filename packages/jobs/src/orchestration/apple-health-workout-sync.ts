@@ -254,8 +254,12 @@ export class AppleHealthWorkoutSyncOrchestrator {
                     intervalOutputs: payload.interval_outputs.map((w) =>
                       Math.round(w),
                     ),
-                    intervalStructure: payload.interval_structure ?? null,
                   }
+                : {}),
+              // A VO2 ride tagged from heart rate has a structure but no
+              // outputs; it keeps the structure too.
+              ...(payload.interval_structure
+                ? { intervalStructure: payload.interval_structure }
                 : {}),
               sportType: payload.workout_type,
               notes: payload.source_name
