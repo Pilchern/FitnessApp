@@ -266,6 +266,7 @@ export async function getDashboardData(): Promise<DashboardData> {
       todayItems,
       { holdProgression },
     ),
+    holdProgression,
     todayItems,
     feelToday:
       recovery.find((c) => c.checkinDate === today)?.readinessLevel ?? null,

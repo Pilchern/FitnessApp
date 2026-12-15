@@ -1,7 +1,10 @@
 import { stepHabitThreshold } from "@fitness-app/application";
 import { getDashboardData } from "@/features/dashboard/server";
 import { routineForHabit } from "@/lib/routines";
-import { weekPlanFromProgram } from "@/features/dashboard/helpers";
+import {
+  readinessCall,
+  weekPlanFromProgram,
+} from "@/features/dashboard/helpers";
 import { SupplementChecklist } from "@/features/recovery/components/supplement-checklist";
 import { logSupplementsAction } from "@/features/recovery/actions";
 import { TodayCard } from "@/features/dashboard/components/today-card";
@@ -84,6 +87,19 @@ export default async function DashboardPage() {
     />
   );
 
+  // The program is the source of truth for what today holds; the legacy
+  // weekly templates can be archived or unscheduled, which read as a rest day.
+  const programWeek = programToday
+    ? weekPlanFromProgram(programToday.week, programToday.today)
+    : null;
+  const call = programWeek
+    ? readinessCall(
+        data.readiness.status === "scored" ? data.readiness.level : null,
+        programWeek.days.find((d) => d.isToday)?.items ?? [],
+        { holdProgression: data.holdProgression },
+      )
+    : data.readinessCall;
+
   // Phone order: readiness, today's session, habits (tapped daily), the week,
   // then the slower-moving cards. Desktop pairs them in two columns.
   return (
@@ -95,7 +111,7 @@ export default async function DashboardPage() {
           today={data.today}
           readiness={data.readiness}
           history={data.readinessHistory}
-          call={data.readinessCall}
+          call={call}
           trend={data.readinessTrend}
           // The program card carries Start lift / Log ride when it loads.
           todayItems={programToday ? [] : data.todayItems}
@@ -116,11 +132,7 @@ export default async function DashboardPage() {
         {programToday ? habits : null}
         <div className="space-y-4 lg:space-y-6">
           <WeekPlanCard
-            plan={
-              programToday
-                ? weekPlanFromProgram(programToday.week, programToday.today)
-                : data.weekPlan
-            }
+            plan={programWeek ?? data.weekPlan}
             zone2Minutes={data.zone2Minutes}
           />
           <StrainSleepCard data={data.strainSleep} />
