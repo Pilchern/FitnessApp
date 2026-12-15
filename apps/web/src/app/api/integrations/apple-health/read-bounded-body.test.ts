@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
 import {
+  HAE_MAX_BODY_BYTES,
   MAX_WEBHOOK_BODY_BYTES,
   readBoundedWebhookBody,
 } from "./read-bounded-body";
@@ -62,5 +63,38 @@ describe("readBoundedWebhookBody", () => {
     const result = await readBoundedWebhookBody(makeRequest(exact));
 
     expect(result.ok).toBe(true);
+  });
+});
+
+describe("readBoundedWebhookBody with the Health Auto Export cap", () => {
+  it("accepts a body over 256 KB under the 3 MB cap", async () => {
+    const body = "a".repeat(MAX_WEBHOOK_BODY_BYTES + 1);
+    const result = await readBoundedWebhookBody(
+      makeRequest(body),
+      HAE_MAX_BODY_BYTES,
+    );
+    expect(result).toEqual({ ok: true, rawBody: body });
+  });
+
+  it("says which limit tripped, the cap and the size received", async () => {
+    const result = await readBoundedWebhookBody(
+      makeRequest("{}", {
+        "content-length": String(HAE_MAX_BODY_BYTES + 10),
+      }),
+      HAE_MAX_BODY_BYTES,
+    );
+    expect(result).toEqual({
+      ok: false,
+      status: 413,
+      error: "Request body is too large.",
+      limit: "body_bytes",
+      maxBytes: HAE_MAX_BODY_BYTES,
+      receivedBytes: HAE_MAX_BODY_BYTES + 10,
+    });
+  });
+
+  it("keeps the 3 MB cap under Vercel's 4.5 MB request limit", () => {
+    expect(HAE_MAX_BODY_BYTES).toBeLessThan(4.5 * 1024 * 1024);
+    expect(HAE_MAX_BODY_BYTES).toBeGreaterThan(MAX_WEBHOOK_BODY_BYTES);
   });
 });

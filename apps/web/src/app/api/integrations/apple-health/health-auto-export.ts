@@ -6,6 +6,8 @@ import type {
 } from "@fitness-app/jobs";
 import type {
   BloodPressureReading,
+  CardioSeries,
+  CardioSeriesMetric,
   OvernightMetric,
   OvernightSample,
   WatchStrengthWorkout,
@@ -92,6 +94,13 @@ type HaeWorkout = {
     units?: string;
     source?: string;
   }[];
+  /** Per-sample cadence in rpm (v2). Peloton writes it with power. */
+  cyclingCadence?: {
+    date?: string;
+    qty?: number;
+    units?: string;
+    source?: string;
+  }[];
   activeEnergyBurned?: Quantity;
   activeEnergy?: Quantity;
 };
@@ -116,6 +125,11 @@ export type MappedHealthAutoExport = {
   walking: WalkingDay[];
   /** Home blood pressure readings (entered in the Health app). */
   bloodPressure: BloodPressureReading[];
+  /**
+   * Each kept ride's sample series (heart rate, power, cadence), merged
+   * across overlapping copies, keyed by the kept ride's workout_id.
+   */
+  workoutSeries: { workoutId: string; series: CardioSeries[] }[];
 };
 
 /** HealthKit names: Traditional/Functional Strength Training, Core Training. */
@@ -661,17 +675,24 @@ export const VO2_INTERVALS = 4;
 /** Work intervals must average this much above the rest of the ride. */
 const INTERVAL_CONTRAST = 1.2;
 
+export type Vo2Intervals = {
+  /** Average watts of each work interval, in ride order. */
+  outputs: number[];
+  /** Each interval's start and end, epoch ms, in ride order. */
+  windows: { start: number; end: number }[];
+};
+
 /**
- * Average watts of each VO2 work interval, in ride order: the `count`
- * strongest non-overlapping windows of `minutes`, time-weighted. Null when
- * the ride has no usable power, is too short, or its best windows are not
- * clearly harder than the rest of the ride (a steady ride on a VO2 day).
+ * The VO2 work intervals in a ride's power: the `count` strongest
+ * non-overlapping windows of `minutes`, time-weighted. Null when the ride has
+ * no usable power, is too short, or its best windows are not clearly harder
+ * than the rest of the ride (a steady ride on a VO2 day).
  */
-export function intervalOutputsFromPower(
+export function detectVo2Intervals(
   data: HaeWorkout["cyclingPower"],
   minutes: number,
   count = VO2_INTERVALS,
-): number[] | null {
+): Vo2Intervals | null {
   const points = timedPoints(
     (data ?? [])
       .filter((p) => !p.units || /^w(atts?)?$/i.test(p.units))
@@ -719,10 +740,171 @@ export function intervalOutputsFromPower(
   const restAvg = restSpan > 0 ? restSum / restSpan : 0;
   if (restSpan < minutes || workAvg < restAvg * INTERVAL_CONTRAST) return null;
 
-  const outputs = picked
-    .sort((a, b) => a.start - b.start)
-    .map((p) => plausibleWatts(p.avg));
-  return outputs.every((w): w is number => w != null && w > 0) ? outputs : null;
+  const ordered = picked.sort((a, b) => a.start - b.start);
+  const outputs = ordered.map((p) => plausibleWatts(p.avg));
+  if (!outputs.every((w): w is number => w != null && w > 0)) return null;
+  return {
+    outputs,
+    windows: ordered.map(({ start, end }) => ({ start, end })),
+  };
+}
+
+/** Average watts of each VO2 work interval, in ride order (see above). */
+export function intervalOutputsFromPower(
+  data: HaeWorkout["cyclingPower"],
+  minutes: number,
+  count = VO2_INTERVALS,
+): number[] | null {
+  return detectVo2Intervals(data, minutes, count)?.outputs ?? null;
+}
+
+/**
+ * A planned VO2 day's ride with no power is tagged VO2 when its minutes at or
+ * above 85% of max heart rate reach this share of the planned work time
+ * (4 x 4 min: 8 minutes). Heart rate lags each rep by a minute or more and
+ * the Watch smooths it, so the full 16 minutes never show; a Zone 2 ride
+ * shows close to none.
+ */
+export const VO2_HR_FALLBACK_FRACTION = 0.5;
+
+/**
+ * End (epoch ms) of the last minute at or above `threshold` bpm: the end of
+ * the last hard effort, standing in for the last interval's end on a ride
+ * without power. Null when no minute reaches it.
+ */
+export function lastHardEffortEnd(
+  heartRate: HaeWorkout["heartRateData"],
+  threshold: number,
+): number | null {
+  let last: number | null = null;
+  for (const [minute, bpm] of heartRateByMinute(heartRate)) {
+    if (bpm >= threshold && (last == null || minute > last)) last = minute;
+  }
+  return last == null ? null : (last + 1) * 60000;
+}
+
+/**
+ * Heart rate at `atMs` from the workout series. Each clock minute's mean is
+ * placed at the middle of that minute; the value is interpolated between the
+ * two minute means either side of `atMs` when both lie within 90 s of it,
+ * else taken from the nearest one within 60 s. Null otherwise.
+ *
+ * Precision at Health Auto Export's "Minutes" grouping: each reading is a
+ * 60 s average, and the interval end it is measured from is itself only
+ * known to the minute, so the result is HR at roughly 1 min +/- 30-60 s
+ * after the rep, smoothed. Expect it 5-15 bpm above a chest strap's true
+ * 60 s value on a steep recovery curve. Good for trend, not for a single
+ * reading.
+ */
+export function heartRateAfter(
+  heartRate: HaeWorkout["heartRateData"],
+  atMs: number,
+): number | null {
+  const mids = [...heartRateByMinute(heartRate)]
+    .map(([minute, bpm]) => ({ at: minute * 60000 + 30000, bpm }))
+    .sort((a, b) => a.at - b.at);
+  let before: { at: number; bpm: number } | undefined;
+  let after: { at: number; bpm: number } | undefined;
+  for (const m of mids) {
+    if (m.at <= atMs) before = m;
+    if (m.at >= atMs && !after) after = m;
+  }
+  let bpm: number | null = null;
+  if (
+    before &&
+    after &&
+    atMs - before.at <= 90000 &&
+    after.at - atMs <= 90000
+  ) {
+    bpm =
+      after.at === before.at
+        ? before.bpm
+        : before.bpm +
+          ((after.bpm - before.bpm) * (atMs - before.at)) /
+            (after.at - before.at);
+  } else {
+    const nearest = [before, after]
+      .filter((m): m is { at: number; bpm: number } => m != null)
+      .sort((a, b) => Math.abs(a.at - atMs) - Math.abs(b.at - atMs))[0];
+    if (nearest && Math.abs(nearest.at - atMs) <= 60000) bpm = nearest.bpm;
+  }
+  return bpmOrNull(bpm ?? undefined);
+}
+
+/** Series kept per ride: at most this many points per metric. */
+const MAX_SERIES_POINTS = 20000;
+
+/**
+ * One metric's samples as a compact series: [offset_seconds, value] from the
+ * first sample. bucket_seconds is the common gap when 80% of gaps share it
+ * (60 for HAE "Minutes"), else null.
+ */
+function toSeries(
+  metric: CardioSeriesMetric,
+  raw: { date?: string; value?: number; source?: string }[],
+): CardioSeries | null {
+  const points = raw
+    .map((p) => ({
+      at: Date.parse(toIsoDateTime(p.date) ?? ""),
+      value: p.value,
+    }))
+    .filter(
+      (p): p is { at: number; value: number } =>
+        Number.isFinite(p.at) && isFiniteNumber(p.value),
+    )
+    .sort((a, b) => a.at - b.at);
+  if (points.length < 2 || points.length > MAX_SERIES_POINTS) return null;
+  const first = points[0]!.at;
+  const gaps = new Map<number, number>();
+  for (let i = 1; i < points.length; i += 1) {
+    const gap = Math.round((points[i]!.at - points[i - 1]!.at) / 1000);
+    gaps.set(gap, (gaps.get(gap) ?? 0) + 1);
+  }
+  const [commonGap, commonCount] = [...gaps].sort((a, b) => b[1] - a[1])[0]!;
+  return {
+    metric,
+    startedAt: new Date(first).toISOString(),
+    bucketSeconds:
+      commonGap >= 1 &&
+      commonGap <= 3600 &&
+      commonCount >= 0.8 * (points.length - 1)
+        ? commonGap
+        : null,
+    points: points.map((p) => [
+      Math.round((p.at - first) / 1000),
+      Math.round(p.value * 10) / 10,
+    ]),
+    sources: sourcesOf(raw),
+  };
+}
+
+/** A ride's heart rate (one source, as Zone 2 uses), power and cadence. */
+export function seriesOfWorkout(workout: HaeWorkout): CardioSeries[] {
+  const watts = (workout.cyclingPower ?? []).filter(
+    (p) => !p.units || /^w(atts?)?$/i.test(p.units),
+  );
+  return [
+    toSeries(
+      "heart_rate",
+      (preferredHeartRate(workout.heartRateData) ?? []).map((p) => ({
+        date: p.date,
+        value: p.Avg ?? p.qty,
+        source: p.source,
+      })),
+    ),
+    toSeries(
+      "power",
+      watts.map((p) => ({ date: p.date, value: p.qty, source: p.source })),
+    ),
+    toSeries(
+      "cadence",
+      (workout.cyclingCadence ?? []).map((p) => ({
+        date: p.date,
+        value: p.qty,
+        source: p.source,
+      })),
+    ),
+  ].filter((x): x is CardioSeries => x != null);
 }
 
 const WARM_UP_MINUTES = 10;
@@ -817,28 +999,51 @@ function mapWorkout(
   const powerSources = sourcesOf(workout.cyclingPower);
   const vo2Minutes =
     options.vo2IntervalMinutesByDate?.[toIsoDate(workout.start) ?? ""];
-  const intervalOutputs = vo2Minutes
-    ? intervalOutputsFromPower(workout.cyclingPower, vo2Minutes)
+  const intervals = vo2Minutes
+    ? detectVo2Intervals(workout.cyclingPower, vo2Minutes)
     : null;
+  const intervalOutputs = intervals?.outputs ?? null;
   const tempoDay = (options.tempoDates ?? []).includes(
     toIsoDate(workout.start) ?? "",
   );
   const hardMinutes = options.hardBpm
     ? hardMinutesFromHeartRate(heartRate, options.hardBpm)
     : null;
+  // No power to find the reps in: a planned VO2 day's ride is VO2 when its
+  // heart rate shows the hard work (2026-12-08: Watch only, saved as Zone 2).
+  const vo2ByHeartRate =
+    !intervals &&
+    !power &&
+    vo2Minutes != null &&
+    hardMinutes != null &&
+    hardMinutes >= VO2_HR_FALLBACK_FRACTION * VO2_INTERVALS * vo2Minutes;
+  const isVo2 = intervals != null || vo2ByHeartRate;
+  // Heart rate recovery after the last rep: its end from power, else the
+  // end of the last minute at or above 85% of max.
+  const lastRepEnd = intervals
+    ? intervals.windows[intervals.windows.length - 1]!.end
+    : vo2ByHeartRate && options.hardBpm
+      ? lastHardEffortEnd(heartRate, options.hardBpm)
+      : null;
+  const hrPlus1Min =
+    lastRepEnd != null ? heartRateAfter(heartRate, lastRepEnd + 60000) : null;
+  const hrPlus2Min =
+    lastRepEnd != null ? heartRateAfter(heartRate, lastRepEnd + 120000) : null;
 
   return {
     // Export v1 has no id; start time is unique per workout.
     workout_id: workout.id?.trim() || `hae:${name}:${start}`,
     workout_type: name,
-    session_kind: intervalOutputs ? "vo2" : tempoDay ? "tempo" : "zone2",
+    session_kind: isVo2 ? "vo2" : tempoDay ? "tempo" : "zone2",
     ...(hardMinutes != null ? { hard_minutes: hardMinutes } : {}),
-    ...(intervalOutputs
+    ...(intervalOutputs ? { interval_outputs: intervalOutputs } : {}),
+    ...(isVo2
       ? {
-          interval_outputs: intervalOutputs,
           interval_structure: `${VO2_INTERVALS} x ${vo2Minutes} min work / ${vo2Minutes} min recovery`,
         }
       : {}),
+    ...(hrPlus1Min != null ? { hr_plus_1min: hrPlus1Min } : {}),
+    ...(hrPlus2Min != null ? { hr_plus_2min: hrPlus2Min } : {}),
     start,
     end,
     duration_minutes: durationMinutes,
@@ -895,23 +1100,37 @@ export function dedupeOverlappingRides(
   const merge = (
     winner: AppleHealthWorkoutPayload,
     other: AppleHealthWorkoutPayload,
-  ): AppleHealthWorkoutPayload => ({
-    ...winner,
-    avg_heart_rate: winner.avg_heart_rate ?? other.avg_heart_rate,
-    max_heart_rate: winner.max_heart_rate ?? other.max_heart_rate,
-    distance_meters: winner.distance_meters ?? other.distance_meters,
-    // Power-measured Zone 2 comes with the winner when it has power.
-    zone2_minutes: winner.zone2_minutes ?? other.zone2_minutes,
-    zone2_heart_rate: winner.zone2_heart_rate ?? other.zone2_heart_rate,
-    hard_minutes: winner.hard_minutes ?? other.hard_minutes,
-    ...(winner.interval_outputs == null && other.interval_outputs != null
-      ? {
-          session_kind: other.session_kind,
-          interval_outputs: other.interval_outputs,
-          interval_structure: other.interval_structure,
-        }
-      : {}),
-  });
+  ): AppleHealthWorkoutPayload => {
+    // Recovery is measured from the copy whose intervals are kept.
+    const [first, second] =
+      winner.interval_outputs == null && other.interval_outputs != null
+        ? [other, winner]
+        : [winner, other];
+    return {
+      ...winner,
+      avg_heart_rate: winner.avg_heart_rate ?? other.avg_heart_rate,
+      max_heart_rate: winner.max_heart_rate ?? other.max_heart_rate,
+      distance_meters: winner.distance_meters ?? other.distance_meters,
+      // Power-measured Zone 2 comes with the winner when it has power.
+      zone2_minutes: winner.zone2_minutes ?? other.zone2_minutes,
+      zone2_heart_rate: winner.zone2_heart_rate ?? other.zone2_heart_rate,
+      hard_minutes: winner.hard_minutes ?? other.hard_minutes,
+      hr_plus_1min: first.hr_plus_1min ?? second.hr_plus_1min,
+      hr_plus_2min: first.hr_plus_2min ?? second.hr_plus_2min,
+      ...(winner.interval_outputs == null && other.interval_outputs != null
+        ? {
+            session_kind: other.session_kind,
+            interval_outputs: other.interval_outputs,
+            interval_structure: other.interval_structure,
+          }
+        : winner.session_kind !== "vo2" && other.session_kind === "vo2"
+          ? {
+              session_kind: other.session_kind,
+              interval_structure: other.interval_structure,
+            }
+          : {}),
+    };
+  };
 
   for (const workout of [...workouts].sort((a, b) =>
     a.start.localeCompare(b.start),
@@ -1249,11 +1468,19 @@ export function mapHealthAutoExport(
 ): MappedHealthAutoExport {
   const { dailyMetrics, sleep, morningDaylight, overnightSamples } =
     mapDailyAndSleep(body.data?.metrics ?? []);
-  const workouts = dedupeOverlappingRides(
-    shareHeartRateAcrossCopies(body.data?.workouts ?? [])
-      .map((w) => mapWorkout(w, options))
-      .filter((w): w is AppleHealthWorkoutPayload => w != null),
-  );
+  const rides = shareHeartRateAcrossCopies(body.data?.workouts ?? [])
+    .map((w) => ({ raw: w, payload: mapWorkout(w, options) }))
+    .filter(
+      (r): r is { raw: HaeWorkout; payload: AppleHealthWorkoutPayload } =>
+        r.payload != null,
+    );
+  const workouts = dedupeOverlappingRides(rides.map((r) => r.payload));
+  const workoutSeries = workouts
+    .map((kept) => ({
+      workoutId: kept.workout_id,
+      series: mergedSeries(kept, rides),
+    }))
+    .filter((w) => w.series.length > 0);
   const strengthWorkouts = (body.data?.workouts ?? [])
     .map(mapStrengthWorkout)
     .filter((w): w is WatchStrengthWorkout => w != null);
@@ -1267,7 +1494,39 @@ export function mapHealthAutoExport(
     nutrition: mapNutrition(body.data?.metrics ?? []),
     walking: mapWalkingDays(body.data?.metrics ?? []),
     bloodPressure: mapBloodPressure(body.data?.metrics ?? []),
+    workoutSeries,
   };
+}
+
+/**
+ * A kept ride's series: each metric from the ride itself, else from the
+ * overlapping copy dedupe folded into it (the Watch's heart rate, Peloton's
+ * power).
+ */
+function mergedSeries(
+  kept: AppleHealthWorkoutPayload,
+  rides: { raw: HaeWorkout; payload: AppleHealthWorkoutPayload }[],
+): CardioSeries[] {
+  const a = rangeOf(kept);
+  const copies = rides
+    .filter((r) => {
+      const b = rangeOf(r.payload);
+      const overlap = Math.min(a.end, b.end) - Math.max(a.start, b.start);
+      const shorter = Math.min(a.end - a.start, b.end - b.start);
+      return shorter > 0 && overlap > shorter / 2;
+    })
+    .sort(
+      (x, y) =>
+        Number(y.payload.workout_id === kept.workout_id) -
+        Number(x.payload.workout_id === kept.workout_id),
+    );
+  const byMetric = new Map<CardioSeriesMetric, CardioSeries>();
+  for (const copy of copies) {
+    for (const series of seriesOfWorkout(copy.raw)) {
+      if (!byMetric.has(series.metric)) byMetric.set(series.metric, series);
+    }
+  }
+  return [...byMetric.values()];
 }
 
 /**

@@ -211,9 +211,14 @@ export async function loadPlannedRideKinds(
     "getActiveProgram" | "listSettings" | "listKneeChecks"
   >,
   query: { userId: string; startDate: IsoDate; endDate: IsoDate },
-): Promise<{ vo2: Record<IsoDate, number>; tempo: IsoDate[] }> {
+): Promise<{
+  vo2: Record<IsoDate, number>;
+  tempo: IsoDate[];
+  /** Every date with a planned ride of any kind (sync health uses it). */
+  rides: IsoDate[];
+}> {
   const loaded = await programService.getActiveProgram(query.userId);
-  if (!loaded) return { vo2: {}, tempo: [] };
+  if (!loaded) return { vo2: {}, tempo: [], rides: [] };
   const [settingRows, checks] = await Promise.all([
     programService.listSettings(query.userId),
     programService.listKneeChecks(query.userId, query.startDate, query.endDate),
@@ -225,13 +230,15 @@ export async function loadPlannedRideKinds(
   );
   const byDate: Record<IsoDate, number> = {};
   const tempo: IsoDate[] = [];
+  const rides: IsoDate[] = [];
   for (const date of datesBetween(query.startDate, query.endDate)) {
     const plan = buildDayPlan(program, date, statusOn(date), settings);
+    if (plan.sessions.some((s) => s.visible && s.ride)) rides.push(date);
     const minutes = plannedVo2IntervalMinutes(plan, settings);
     if (minutes != null) byDate[date] = minutes;
     if (plan.sessions.some((s) => s.visible && s.ride?.kind === "tempo")) {
       tempo.push(date);
     }
   }
-  return { vo2: byDate, tempo };
+  return { vo2: byDate, tempo, rides };
 }

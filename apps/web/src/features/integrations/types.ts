@@ -1,6 +1,17 @@
 import type { IntegrationStatusSnapshot } from "@fitness-app/application";
 import type { IntegrationConnection } from "@fitness-app/domain";
 import type { AppleHealthStream, AppleHealthStreamStatus } from "./helpers";
+import type { SyncHealthRow } from "./sync-health";
+
+export type AppleHealthSyncHealth = {
+  rows: (SyncHealthRow & {
+    lastReceivedLabel: string;
+    lastMappedLabel: string;
+  })[];
+  /** Health Auto Export requests the endpoint rejected in the last 7 days. */
+  rejected7d: number;
+  lastRejected: { at: string; reason: string | null } | null;
+};
 
 export type IntegrationsPageData = {
   withingsConfigured: boolean;
@@ -16,6 +27,8 @@ export type IntegrationsPageData = {
     at: string;
     message: string | null;
   } | null;
+  /** Per-stream sync health; null when it could not be read. */
+  appleHealthSyncHealth: AppleHealthSyncHealth | null;
   /** Profile timezone, for formatting times in server components. */
   timeZone: string;
   userId: string;

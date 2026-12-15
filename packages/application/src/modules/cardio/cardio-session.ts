@@ -51,6 +51,8 @@ type MeasuredRideFields = {
   intervalOutputs?: number[];
   intervalStructure?: string | null;
   hardMinutes?: number;
+  hrPlus1Min?: number;
+  hrPlus2Min?: number;
 };
 
 const POWER_DERIVED_FIELDS = [
@@ -71,6 +73,8 @@ function measuredRidePatch(
     intervalOutputs?: number[] | null;
     intervalStructure?: string | null;
     hardMinutes?: number | null;
+    hrPlus1Min?: number | null;
+    hrPlus2Min?: number | null;
   },
 ): MeasuredRideFields | null {
   const patch: MeasuredRideFields = {};
@@ -104,6 +108,27 @@ function measuredRidePatch(
     patch.intervalOutputs = incoming.intervalOutputs;
     patch.intervalStructure =
       existing.intervalStructure ?? incoming.intervalStructure ?? null;
+  }
+  // A planned VO2 day's ride without power, tagged VO2 from heart rate
+  // (minutes at or above 85% of max): a Zone 2 row from an earlier push
+  // takes the kind and structure; outputs stay empty (no power to measure).
+  if (
+    incoming.sessionKind === "vo2" &&
+    !incoming.intervalOutputs?.length &&
+    existing.sessionKind === "zone2" &&
+    !existing.intervalOutputs?.length
+  ) {
+    patch.sessionKind = "vo2";
+    patch.intervalStructure =
+      existing.intervalStructure ?? incoming.intervalStructure ?? null;
+  }
+  // Heart rate recovery fills in only where none is recorded (typed in by
+  // hand wins over the per-minute estimate).
+  if (incoming.hrPlus1Min != null && existing.hrPlus1Min == null) {
+    patch.hrPlus1Min = incoming.hrPlus1Min;
+  }
+  if (incoming.hrPlus2Min != null && existing.hrPlus2Min == null) {
+    patch.hrPlus2Min = incoming.hrPlus2Min;
   }
   // Program v2.23: a planned tempo day's ride synced as Zone 2 earlier
   // becomes tempo; hard minutes fill in from the heart rate series.

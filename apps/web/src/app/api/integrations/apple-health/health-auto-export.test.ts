@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   dedupeOverlappingRides,
+  detectVo2Intervals,
   hardMinutesFromHeartRate,
+  heartRateAfter,
   intervalOutputsFromPower,
   mapBloodPressure,
   mapHealthAutoExport,
@@ -1157,5 +1159,346 @@ describe("mapBloodPressure", () => {
         pulse: null,
       },
     ]);
+  });
+});
+
+describe("the 19 metric names the Fitness Metrics automation sends", () => {
+  // Synthetic, one metric per request, in Health Auto Export's v2 shape.
+  const day = "2026-12-14 00:00:00 -0600";
+  const at = (hh: string) => `2026-12-14 ${hh}:00:00 -0600`;
+  const cases: {
+    name: string;
+    units: string;
+    data: Record<string, unknown>[];
+    lands: (out: ReturnType<typeof mapHealthAutoExport>) => unknown;
+  }[] = [
+    {
+      name: "step_count",
+      units: "count",
+      data: [{ date: day, qty: 8000 }],
+      lands: (o) => o.dailyMetrics[0]?.steps,
+    },
+    {
+      name: "apple_exercise_time",
+      units: "min",
+      data: [{ date: day, qty: 30 }],
+      lands: (o) => o.dailyMetrics[0]?.exercise_minutes,
+    },
+    {
+      name: "active_energy",
+      units: "kcal",
+      data: [{ date: day, qty: 500 }],
+      lands: (o) => o.dailyMetrics[0]?.active_energy_kcal,
+    },
+    {
+      name: "resting_heart_rate",
+      units: "count/min",
+      data: [{ date: day, qty: 55 }],
+      lands: (o) => o.dailyMetrics[0]?.resting_heart_rate,
+    },
+    {
+      name: "time_in_daylight",
+      units: "min",
+      data: [
+        { date: at("07"), qty: 20 },
+        { date: at("08"), qty: 10 },
+      ],
+      lands: (o) => o.morningDaylight[0]?.minutes,
+    },
+    {
+      name: "sleep_analysis",
+      units: "hr",
+      data: [
+        {
+          date: day,
+          totalSleep: 7,
+          core: 4,
+          deep: 1,
+          rem: 2,
+          sleepStart: "2026-12-13 22:00:00 -0600",
+          sleepEnd: "2026-12-14 05:30:00 -0600",
+        },
+      ],
+      lands: (o) => o.sleep[0]?.sleep_duration_minutes,
+    },
+    ...(
+      [
+        ["heart_rate", "count/min", 52, "heart_rate"],
+        ["heart_rate_variability", "ms", 45, "hrv"],
+        ["respiratory_rate", "count/min", 14, "respiratory_rate"],
+        ["blood_oxygen_saturation", "%", 96, "spo2"],
+      ] as const
+    ).map(([name, units, qty, metric]) => ({
+      name,
+      units,
+      data: [
+        { date: at("02"), qty, Avg: qty },
+        { date: at("03"), qty, Avg: qty },
+      ],
+      lands: (o: ReturnType<typeof mapHealthAutoExport>) =>
+        o.overnightSamples.find((x) => x.metric === metric),
+    })),
+    {
+      name: "apple_sleeping_wrist_temperature",
+      units: "degC",
+      data: [{ date: at("05"), qty: 35.1 }],
+      lands: (o) => o.sleep[0]?.sleep_wrist_temp_c,
+    },
+    ...(
+      [
+        ["dietary_energy", "kcal", 2400, "calories"],
+        ["protein", "g", 180, "protein_g"],
+        ["carbohydrates", "g", 250, "carbs_g"],
+        ["total_fat", "g", 70, "fat_g"],
+        ["fiber", "g", 35, "fiber_g"],
+      ] as const
+    ).map(([name, units, qty, field]) => ({
+      name,
+      units,
+      data: [{ date: day, qty }],
+      lands: (o: ReturnType<typeof mapHealthAutoExport>) =>
+        o.nutrition[0]?.[field],
+    })),
+    {
+      name: "walking_speed",
+      units: "km/hr",
+      data: [{ date: day, qty: 5 }],
+      lands: (o) => o.walking[0]?.speedMps,
+    },
+    {
+      name: "walking_asymmetry_percentage",
+      units: "%",
+      data: [{ date: day, qty: 2 }],
+      lands: (o) => o.walking[0]?.asymmetryPct,
+    },
+    {
+      name: "blood_pressure",
+      units: "mmHg",
+      data: [{ date: at("08"), systolic: 120, diastolic: 78 }],
+      lands: (o) => o.bloodPressure[0]?.systolic,
+    },
+  ];
+
+  it("covers all 19", () => {
+    expect(cases).toHaveLength(19);
+  });
+
+  it.each(cases)("$name is read", ({ name, units, data, lands }) => {
+    const out = mapHealthAutoExport({
+      data: { metrics: [{ name, units, data }] },
+    });
+    expect(lands(out)).toBeTruthy();
+  });
+});
+
+/** "YYYY-MM-DD HH:MM:00 -0600", `i` minutes after a local start time. */
+function clockAt(date: string, hh: number, mm: number, i: number) {
+  const total = hh * 60 + mm + i;
+  const h = String(Math.floor(total / 60)).padStart(2, "0");
+  const m = String(total % 60).padStart(2, "0");
+  return `${date} ${h}:${m}:00 -0600`;
+}
+
+describe("VO2 tagging without power (the 2026-12-08 ride)", () => {
+  // Synthetic Watch-only 4 x 4 ride, 45 one-minute readings: 10 min warm-up
+  // at 125, four 4 min reps reaching 170+ (heart rate lags the first
+  // minute), 4 min easy at 140 between, cool-down at 130.
+  const at = (i: number) => clockAt("2026-12-08", 15, 30, i);
+  const bpm = (i: number) => {
+    if (i < 10) return 125;
+    const k = Math.floor((i - 10) / 8);
+    const r = (i - 10) % 8;
+    if (k < 4 && r < 4) return r === 0 ? 150 : 172;
+    if (k < 4 && r === 4) return 155;
+    return i >= 42 ? 130 : 140;
+  };
+  const ride = {
+    id: "watch-vo2",
+    name: "Indoor Cycling",
+    start: at(0),
+    end: at(45),
+    duration: 45 * 60,
+    heartRateData: Array.from({ length: 45 }, (_, i) => ({
+      date: at(i),
+      Avg: bpm(i),
+      source: "Apple Watch",
+    })),
+  };
+  const options = {
+    vo2IntervalMinutesByDate: { "2026-12-08": 4 },
+    hardBpm: 163,
+  };
+
+  it("is VO2 with the plan's structure, no outputs, and HR recovery", () => {
+    const [w] = mapHealthAutoExport(
+      { data: { workouts: [ride] } },
+      options,
+    ).workouts;
+    expect(w).toMatchObject({
+      session_kind: "vo2",
+      hard_minutes: 12,
+      interval_structure: "4 x 4 min work / 4 min recovery",
+      // The last rep's hard minutes end at 16:08 (i = 38). +60 s falls
+      // halfway between the 16:08 (155) and 16:09 (140) minute means;
+      // +120 s between two 140s.
+      hr_plus_1min: 148,
+      hr_plus_2min: 140,
+    });
+    expect(w).not.toHaveProperty("interval_outputs");
+  });
+
+  it("stays Zone 2 for an easy ride on the same day", () => {
+    const easy = {
+      ...ride,
+      heartRateData: ride.heartRateData.map((p) => ({ ...p, Avg: 128 })),
+    };
+    const [w] = mapHealthAutoExport(
+      { data: { workouts: [easy] } },
+      options,
+    ).workouts;
+    expect(w?.session_kind).toBe("zone2");
+    expect(w).not.toHaveProperty("hr_plus_1min");
+  });
+
+  it("stays Zone 2 off the VO2 days and without a hard threshold", () => {
+    expect(
+      mapHealthAutoExport(
+        { data: { workouts: [ride] } },
+        { vo2IntervalMinutesByDate: { "2026-12-09": 4 }, hardBpm: 163 },
+      ).workouts[0]?.session_kind,
+    ).toBe("zone2");
+    expect(
+      mapHealthAutoExport(
+        { data: { workouts: [ride] } },
+        { vo2IntervalMinutesByDate: { "2026-12-08": 4 } },
+      ).workouts[0]?.session_kind,
+    ).toBe("zone2");
+  });
+});
+
+describe("power to interval outputs, recovery and the stored series", () => {
+  // Synthetic Peloton 4 x 4 copy (power, no heart rate) and a Watch copy
+  // (heart rate) of the same ride, one-minute grouping.
+  const at = (i: number) => clockAt("2026-12-15", 15, 30, i);
+  const work = [205, 210, 214, 208];
+  const watts = (i: number) => {
+    if (i < 10) return 110;
+    const k = Math.floor((i - 10) / 8);
+    if (k < 4 && (i - 10) % 8 < 4) return work[k]!;
+    return 100;
+  };
+  const bpm = (i: number) => {
+    if (i < 10) return 125;
+    const k = Math.floor((i - 10) / 8);
+    const r = (i - 10) % 8;
+    if (k < 4 && r < 4) return 168;
+    return k < 4 && r === 4 ? 150 : 135;
+  };
+  const peloton = {
+    id: "peloton",
+    name: "Indoor Cycling",
+    start: at(0),
+    end: at(45),
+    duration: 45 * 60,
+    cyclingPower: Array.from({ length: 45 }, (_, i) => ({
+      date: at(i),
+      qty: watts(i),
+      units: "W",
+      source: "Peloton",
+    })),
+    cyclingCadence: Array.from({ length: 45 }, (_, i) => ({
+      date: at(i),
+      qty: 85,
+      units: "count/min",
+      source: "Peloton",
+    })),
+  };
+  const watch = {
+    id: "watch",
+    name: "Indoor Cycling",
+    start: at(0),
+    end: at(44),
+    duration: 44 * 60,
+    heartRateData: Array.from({ length: 45 }, (_, i) => ({
+      date: at(i),
+      Avg: bpm(i),
+      source: "Apple Watch",
+    })),
+  };
+  const options = {
+    vo2IntervalMinutesByDate: { "2026-12-15": 4 },
+    hardBpm: 163,
+  };
+
+  it("finds the four reps and their times", () => {
+    const found = detectVo2Intervals(peloton.cyclingPower, 4);
+    expect(found?.outputs).toEqual(work);
+    expect(found?.windows).toHaveLength(4);
+    expect(new Date(found!.windows[3]!.end).toISOString()).toBe(
+      "2026-12-15T22:08:00.000Z",
+    );
+  });
+
+  it("saves one VO2 ride with outputs, power and recovery from the Watch", () => {
+    const out = mapHealthAutoExport(
+      { data: { workouts: [peloton, watch] } },
+      options,
+    );
+    expect(out.workouts).toHaveLength(1);
+    expect(out.workouts[0]).toMatchObject({
+      workout_id: "peloton",
+      session_kind: "vo2",
+      interval_outputs: work,
+      // Last rep ends 16:08. +60 s: halfway between 150 and 135 (142.5);
+      // +120 s: between two 135s.
+      hr_plus_1min: 143,
+      hr_plus_2min: 135,
+    });
+  });
+
+  it("keeps heart rate, power and cadence series for the kept ride", () => {
+    const out = mapHealthAutoExport(
+      { data: { workouts: [peloton, watch] } },
+      options,
+    );
+    expect(out.workoutSeries).toHaveLength(1);
+    const { workoutId, series } = out.workoutSeries[0]!;
+    expect(workoutId).toBe("peloton");
+    const byMetric = Object.fromEntries(series.map((s) => [s.metric, s]));
+    expect(Object.keys(byMetric).sort()).toEqual([
+      "cadence",
+      "heart_rate",
+      "power",
+    ]);
+    expect(byMetric.power).toMatchObject({
+      bucketSeconds: 60,
+      sources: ["Peloton"],
+      startedAt: "2026-12-15T21:30:00.000Z",
+    });
+    expect(byMetric.power!.points).toHaveLength(45);
+    expect(byMetric.power!.points[10]).toEqual([600, 205]);
+    expect(byMetric.heart_rate!.sources).toEqual(["Apple Watch"]);
+  });
+});
+
+describe("heartRateAfter", () => {
+  const at = (m: number) =>
+    `2026-12-15 16:${String(m).padStart(2, "0")}:00 -0600`;
+  const series = [
+    { date: at(0), Avg: 170 },
+    { date: at(1), Avg: 150 },
+    { date: at(2), Avg: 130 },
+  ];
+  const ms = (iso: string) => Date.parse(iso);
+
+  it("interpolates between minute midpoints", () => {
+    // 16:01:00 sits halfway between 16:00:30 (170) and 16:01:30 (150).
+    expect(heartRateAfter(series, ms("2026-12-15T22:01:00Z"))).toBe(160);
+  });
+
+  it("takes the nearest minute within 60 s past the series' end, else null", () => {
+    expect(heartRateAfter(series, ms("2026-12-15T22:03:00Z"))).toBe(130);
+    expect(heartRateAfter(series, ms("2026-12-15T22:05:00Z"))).toBeNull();
+    expect(heartRateAfter(undefined, ms("2026-12-15T22:01:00Z"))).toBeNull();
   });
 });

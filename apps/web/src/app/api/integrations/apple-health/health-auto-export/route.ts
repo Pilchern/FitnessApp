@@ -6,7 +6,9 @@ import {
   createAppleHealthWebhookSecretLookup,
   createAppleHealthWorkoutOrchestrator,
   createBloodPressureRepository,
+  createCardioSeriesRepository,
   createOvernightMetricsService,
+  recordAppleHealthWebhookRejection,
 } from "@/lib/server/integrations";
 import { hasAppleHealthServerEnv } from "@/lib/server/env";
 import {
@@ -30,20 +32,85 @@ import {
 } from "@fitness-app/application";
 import { syncWatchStrength } from "@/lib/server/watch-strength";
 import {
+  HAE_MAX_BODY_BYTES,
   MAX_WEBHOOK_ITEMS,
   readBoundedWebhookBody,
 } from "../read-bounded-body";
-import { verifyAppleHealthRequest } from "../verify-request";
+import {
+  verifyAppleHealthRequest,
+  verifyBearerHeaders,
+} from "../verify-request";
 import {
   mapHealthAutoExport,
   RIDE_PATTERN,
   type HealthAutoExportBody,
+  type MappedHealthAutoExport,
   type WalkingDay,
   walkingDaysFromTests,
   walkingWindows,
 } from "../health-auto-export";
 
 const DAILY_TYPES = ["walking_asymmetry_daily", "walking_speed_daily"] as const;
+
+/** Health Auto Export's request timeout is 60 s; match it. */
+export const maxDuration = 60;
+
+const LOG_PREFIX = "[apple-health/health-auto-export]";
+
+/**
+ * A rejected request: logged (status, reason, size; never the body or the
+ * user id) and, once the user is known, recorded for the sync health card.
+ */
+async function reject(
+  request: NextRequest,
+  userId: string | null,
+  status: number,
+  body: Record<string, unknown> & { error: string },
+) {
+  console.warn(LOG_PREFIX, "rejected", {
+    status,
+    error: body.error,
+    contentLength: request.headers.get("content-length"),
+    ...("limit" in body ? { limit: body.limit } : {}),
+  });
+  if (userId) {
+    await recordAppleHealthWebhookRejection(userId, {
+      status,
+      code: String(body.limit ?? body.error),
+      message: body.error,
+    });
+  }
+  return NextResponse.json({ ok: false, ...body }, { status });
+}
+
+/**
+ * Attaches each ride's heart rate, power and cadence series to the cardio
+ * session it landed on. Fails soft: a series error never fails the sync.
+ */
+async function storeRideSeries(
+  userId: string,
+  workoutSeries: MappedHealthAutoExport["workoutSeries"],
+  sessionIdsByWorkoutId: Record<string, string>,
+) {
+  let stored = 0;
+  const repository = createCardioSeriesRepository();
+  for (const { workoutId, series } of workoutSeries) {
+    const cardioSessionId = sessionIdsByWorkoutId[workoutId];
+    if (!cardioSessionId) continue;
+    try {
+      await repository.upsertForSession({
+        userId,
+        cardioSessionId,
+        sourceExternalId: workoutId,
+        series,
+      });
+      stored += 1;
+    } catch (error) {
+      console.error(LOG_PREFIX, "Ride series upsert failed:", error);
+    }
+  }
+  return stored;
+}
 
 function shiftIso(isoDate: string, days: number) {
   const d = new Date(`${isoDate}T00:00:00Z`);
@@ -143,10 +210,7 @@ async function syncWalking(userId: string, days: WalkingDay[]) {
     }
     return readings.length;
   } catch (error) {
-    console.error(
-      "[apple-health/health-auto-export] Walking sync failed:",
-      error,
-    );
+    console.error(LOG_PREFIX, "Walking sync failed:", error);
     return 0;
   }
 }
@@ -172,22 +236,32 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const bounded = await readBoundedWebhookBody(request);
+  // Bearer mode (Health Auto Export): authenticate from the headers first,
+  // then read up to 3 MB. HMAC mode signs the body, so it must read first and
+  // keeps the 256 KB cap.
+  const lookupSecret = createAppleHealthWebhookSecretLookup();
+  const bearer = await verifyBearerHeaders(request, lookupSecret);
+  if (bearer && !bearer.ok) {
+    return reject(request, null, bearer.status, { error: bearer.error });
+  }
+  const bounded = await readBoundedWebhookBody(
+    request,
+    bearer ? HAE_MAX_BODY_BYTES : undefined,
+  );
   if (!bounded.ok) {
-    return NextResponse.json(
-      { ok: false, error: bounded.error },
-      { status: bounded.status },
-    );
+    return reject(request, bearer?.userId ?? null, bounded.status, {
+      error: bounded.error,
+      limit: bounded.limit,
+      maxBytes: bounded.maxBytes,
+      receivedBytes: bounded.receivedBytes,
+    });
   }
   const rawBody = bounded.rawBody;
 
-  const lookupSecret = createAppleHealthWebhookSecretLookup();
-  const auth = await verifyAppleHealthRequest(request, rawBody, lookupSecret);
+  const auth =
+    bearer ?? (await verifyAppleHealthRequest(request, rawBody, lookupSecret));
   if (!auth.ok) {
-    return NextResponse.json(
-      { ok: false, error: auth.error },
-      { status: auth.status },
-    );
+    return reject(request, null, auth.status, { error: auth.error });
   }
   const userId = auth.userId;
 
@@ -195,17 +269,11 @@ export async function POST(request: NextRequest) {
   try {
     body = JSON.parse(rawBody) as HealthAutoExportBody;
   } catch {
-    return NextResponse.json(
-      { ok: false, error: "Invalid JSON body." },
-      { status: 400 },
-    );
+    return reject(request, userId, 400, { error: "Invalid JSON body." });
   }
 
   if (!body || typeof body !== "object" || typeof body.data !== "object") {
-    return NextResponse.json(
-      { ok: false, error: "invalid_payload" },
-      { status: 400 },
-    );
+    return reject(request, userId, 400, { error: "invalid_payload" });
   }
 
   // Heart rate band from the measured max HR, else the profile's age. A
@@ -240,7 +308,7 @@ export async function POST(request: NextRequest) {
     .sort();
   const plannedRides =
     rideDates.length === 0
-      ? { vo2: {}, tempo: [] }
+      ? { vo2: {}, tempo: [], rides: [] }
       : await createCoreServices()
           .then(({ programService }) =>
             loadPlannedRideKinds(programService, {
@@ -251,7 +319,7 @@ export async function POST(request: NextRequest) {
           )
           .catch((error) => {
             console.error("VO2 plan: program read failed", error);
-            return { vo2: {}, tempo: [] };
+            return { vo2: {}, tempo: [], rides: [] };
           });
   const mapped = mapHealthAutoExport(body, {
     vo2IntervalMinutesByDate: plannedRides.vo2,
@@ -265,19 +333,27 @@ export async function POST(request: NextRequest) {
     zone2Watts: zone2CreditWatts(),
     zone2CreditBy: ZONE2_CREDIT_BY,
   });
-  if (
-    mapped.dailyMetrics.length > MAX_WEBHOOK_ITEMS ||
-    mapped.sleep.length > MAX_WEBHOOK_ITEMS ||
-    mapped.workouts.length > MAX_WEBHOOK_ITEMS ||
-    mapped.strengthWorkouts.length > MAX_WEBHOOK_ITEMS ||
-    mapped.nutrition.length > MAX_WEBHOOK_ITEMS ||
-    mapped.walking.length > MAX_WEBHOOK_ITEMS ||
-    mapped.bloodPressure.length > MAX_WEBHOOK_ITEMS
-  ) {
-    return NextResponse.json(
-      { ok: false, error: "too_many_items" },
-      { status: 413 },
-    );
+  // Records after mapping (one per day, night, ride or reading), not raw
+  // samples: a normal day is a handful, a 30-day manual export ~30 per
+  // stream. Overnight samples are stored in chunks and not counted here.
+  const counted = {
+    dailyMetrics: mapped.dailyMetrics.length,
+    sleep: mapped.sleep.length,
+    workouts: mapped.workouts.length,
+    strengthWorkouts: mapped.strengthWorkouts.length,
+    nutrition: mapped.nutrition.length,
+    walking: mapped.walking.length,
+    bloodPressure: mapped.bloodPressure.length,
+  };
+  const over = Object.entries(counted).find(([, n]) => n > MAX_WEBHOOK_ITEMS);
+  if (over) {
+    return reject(request, userId, 413, {
+      error: "too_many_items",
+      limit: "items",
+      stream: over[0],
+      count: over[1],
+      max: MAX_WEBHOOK_ITEMS,
+    });
   }
 
   try {
@@ -317,6 +393,13 @@ export async function POST(request: NextRequest) {
             items: mapped.workouts,
           })
         : null;
+    const rideSeries = workouts
+      ? await storeRideSeries(
+          userId,
+          mapped.workoutSeries,
+          workouts.sessionIdsByWorkoutId,
+        )
+      : 0;
 
     const nutrition =
       mapped.nutrition.length > 0
@@ -358,6 +441,7 @@ export async function POST(request: NextRequest) {
       sleep: sleep?.processedItemCount ?? 0,
       overnightNights: overnight,
       workouts: workouts?.processedItemCount ?? 0,
+      rideSeries,
       nutrition: nutrition?.processedItemCount ?? 0,
       walking,
       bloodPressure: mapped.bloodPressure.length,
@@ -365,10 +449,7 @@ export async function POST(request: NextRequest) {
       strengthMerged,
     });
   } catch (error) {
-    console.error("[apple-health/health-auto-export] Sync failed:", error);
-    return NextResponse.json(
-      { ok: false, error: "sync_failed" },
-      { status: 500 },
-    );
+    console.error(LOG_PREFIX, "Sync failed:", error);
+    return reject(request, userId, 500, { error: "sync_failed" });
   }
 }
