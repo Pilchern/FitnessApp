@@ -12,6 +12,16 @@ import type { NextRequest } from "next/server";
 export const MAX_WEBHOOK_BODY_BYTES = 256 * 1024;
 
 /**
+ * Health Auto Export's cap. Its metrics export at Default grouping carries
+ * raw samples (heart rate, active energy) and runs ~300 KB a day, so a
+ * manual or foreground run of a few days is well past 256 KB. Kept under
+ * Vercel's 4.5 MB request limit, and only read after the bearer token has
+ * been checked from the headers, so the larger allocation serves
+ * authenticated callers only.
+ */
+export const HAE_MAX_BODY_BYTES = 3 * 1024 * 1024;
+
+/**
  * Largest number of records accepted in one webhook post.
  *
  * Each item costs a raw-import-event INSERT plus, in the mapping loop, a
@@ -26,20 +36,36 @@ export const MAX_WEBHOOK_ITEMS = 500;
 
 export type BoundedBodyResult =
   | { ok: true; rawBody: string }
-  | { ok: false; status: number; error: string };
+  | {
+      ok: false;
+      status: number;
+      error: string;
+      /** Which limit tripped, so a 413 says what to shrink. */
+      limit: "body_bytes";
+      maxBytes: number;
+      receivedBytes: number;
+    };
+
+function tooLarge(maxBytes: number, receivedBytes: number): BoundedBodyResult {
+  return {
+    ok: false,
+    status: 413,
+    error: "Request body is too large.",
+    limit: "body_bytes",
+    maxBytes,
+    receivedBytes,
+  };
+}
 
 export async function readBoundedWebhookBody(
   request: NextRequest,
+  maxBytes: number = MAX_WEBHOOK_BODY_BYTES,
 ): Promise<BoundedBodyResult> {
   const declaredLength = request.headers.get("content-length");
   if (declaredLength) {
     const parsed = Number(declaredLength);
-    if (Number.isFinite(parsed) && parsed > MAX_WEBHOOK_BODY_BYTES) {
-      return {
-        ok: false,
-        status: 413,
-        error: "Request body is too large.",
-      };
+    if (Number.isFinite(parsed) && parsed > maxBytes) {
+      return tooLarge(maxBytes, parsed);
     }
   }
 
@@ -47,9 +73,8 @@ export async function readBoundedWebhookBody(
 
   // Content-Length is client-supplied and may be absent (chunked transfer), so
   // the actual byte length is checked too.
-  if (Buffer.byteLength(rawBody, "utf8") > MAX_WEBHOOK_BODY_BYTES) {
-    return { ok: false, status: 413, error: "Request body is too large." };
-  }
+  const bytes = Buffer.byteLength(rawBody, "utf8");
+  if (bytes > maxBytes) return tooLarge(maxBytes, bytes);
 
   return { ok: true, rawBody };
 }

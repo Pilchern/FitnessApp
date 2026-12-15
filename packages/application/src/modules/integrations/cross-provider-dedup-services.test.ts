@@ -443,6 +443,60 @@ describe("CardioSessionService.upsertImported cross-provider handling", () => {
   });
 });
 
+describe("CardioSessionService.upsertImported VO2 by heart rate", () => {
+  const id = "66666666-6666-4666-8666-666666666666";
+
+  it("upgrades a Zone 2 ride to VO2 without outputs and fills HR recovery", async () => {
+    const repository = createCardioRepository([]);
+    repository.findByExternalId.mockResolvedValue(
+      storedCardio({ id, hardMinutes: 12 }),
+    );
+    repository.update.mockResolvedValue(storedCardio({ id }));
+    const service = new CardioSessionService(repository as never);
+
+    await service.upsertImported(userId, {
+      ...importedAppleHealthRide,
+      sessionKind: "vo2",
+      intervalStructure: "4 x 4 min work / 4 min recovery",
+      hardMinutes: 12,
+      hrPlus1Min: 148,
+      hrPlus2Min: 140,
+    });
+
+    expect(repository.update).toHaveBeenCalledWith({
+      id,
+      userId,
+      sessionKind: "vo2",
+      intervalStructure: "4 x 4 min work / 4 min recovery",
+      hrPlus1Min: 148,
+      hrPlus2Min: 140,
+    });
+  });
+
+  it("never overwrites recovery already on the row", async () => {
+    const repository = createCardioRepository([]);
+    repository.findByExternalId.mockResolvedValue(
+      storedCardio({
+        id,
+        sessionKind: "vo2",
+        intervalStructure: "4 x 4 min work / 4 min recovery",
+        hrPlus1Min: 150,
+        hrPlus2Min: 135,
+      }),
+    );
+    const service = new CardioSessionService(repository as never);
+
+    await service.upsertImported(userId, {
+      ...importedAppleHealthRide,
+      sessionKind: "vo2",
+      hrPlus1Min: 148,
+      hrPlus2Min: 140,
+    });
+
+    expect(repository.update).not.toHaveBeenCalled();
+  });
+});
+
 describe("CardioSessionService.upsertImported same-provider twins", () => {
   const twinId = "33333333-3333-4333-8333-333333333333";
   const storedAppleHealthRide = (overrides: Partial<CardioSession> = {}) =>

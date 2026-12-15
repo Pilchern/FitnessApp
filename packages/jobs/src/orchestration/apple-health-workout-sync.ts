@@ -46,6 +46,13 @@ export type AppleHealthWorkoutPayload = {
   /** Apple Health sources of the heart rate and power samples (diagnostic). */
   heart_rate_sources?: string[];
   power_sources?: string[];
+  /**
+   * VO2 rides: heart rate 60 and 120 s after the last work interval ends,
+   * from the per-minute series (about +/-1 min and 5-15 bpm at Minutes
+   * grouping).
+   */
+  hr_plus_1min?: number;
+  hr_plus_2min?: number;
 };
 
 function roundedOrNull(value: number | undefined): number | null {
@@ -69,6 +76,12 @@ export type SyncAppleHealthWorkoutsResult = {
   skippedCrossProviderCount: number;
   /** Stored workouts archived because Apple Health outranked their source (TD-019). */
   supersededCrossProviderCount: number;
+  /**
+   * The live cardio session each workout landed on (its own row, or the
+   * higher-priority row it was skipped in favour of), by workout_id. Used to
+   * attach the ride's sample series.
+   */
+  sessionIdsByWorkoutId: Record<string, EntityId>;
 };
 
 function toError(error: unknown) {
@@ -155,6 +168,7 @@ export class AppleHealthWorkoutSyncOrchestrator {
     let failedItemCount = 0;
     let skippedCrossProviderCount = 0;
     let supersededCrossProviderCount = 0;
+    const sessionIdsByWorkoutId: Record<string, EntityId> = {};
 
     try {
       await this.syncJobRunStore.markRunning(syncRun.id);
@@ -221,6 +235,12 @@ export class AppleHealthWorkoutSyncOrchestrator {
               best5MinWatts: roundedOrNull(payload.best_5min_watts),
               best20MinWatts: roundedOrNull(payload.best_20min_watts),
               zone2HeartRate: roundedOrNull(payload.zone2_heart_rate),
+              ...(payload.hr_plus_1min != null
+                ? { hrPlus1Min: Math.round(payload.hr_plus_1min) }
+                : {}),
+              ...(payload.hr_plus_2min != null
+                ? { hrPlus2Min: Math.round(payload.hr_plus_2min) }
+                : {}),
               ...(payload.hard_minutes != null
                 ? {
                     hardMinutes: Math.min(
@@ -254,6 +274,10 @@ export class AppleHealthWorkoutSyncOrchestrator {
           // the cardio source priority, so a ride that also reached the app
           // via Peloton direct sync or the Strava relay lands here and is
           // dropped rather than double-counted.
+          if (session.deletedAt == null) {
+            sessionIdsByWorkoutId[payload.workout_id] = session.id;
+          }
+
           if (crossProvider?.outcome === "skip_incoming") {
             skippedCrossProviderCount += 1;
             await this.rawImportEventStore.markSkipped(event.id);
@@ -312,6 +336,7 @@ export class AppleHealthWorkoutSyncOrchestrator {
         failedItemCount,
         skippedCrossProviderCount,
         supersededCrossProviderCount,
+        sessionIdsByWorkoutId,
       };
     } catch (error) {
       const syncError = toError(error);

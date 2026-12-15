@@ -2,7 +2,10 @@ import { createHmac } from "node:crypto";
 import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";
 import type { AppleHealthSecretLookup } from "./verify-request";
-import { verifyAppleHealthRequest } from "./verify-request";
+import {
+  verifyAppleHealthRequest,
+  verifyBearerHeaders,
+} from "./verify-request";
 
 const USER_ONE_ID = "11111111-1111-4111-8111-111111111111";
 const USER_TWO_ID = "22222222-2222-4222-8222-222222222222";
@@ -235,5 +238,47 @@ describe("verifyAppleHealthRequest", () => {
     expect(result.ok).toBe(false);
     expect(lookup).not.toHaveBeenCalled();
     expect(result).toMatchObject({ status: 401 });
+  });
+});
+
+describe("verifyBearerHeaders (auth before the body is read)", () => {
+  it("accepts the user's bearer token from the headers alone", async () => {
+    const result = await verifyBearerHeaders(
+      makeRequest({
+        Authorization: `Bearer ${USER_ONE_SECRET}`,
+        "X-User-Id": USER_ONE_ID,
+      }),
+      lookupSecret,
+    );
+    expect(result).toEqual({ ok: true, userId: USER_ONE_ID });
+  });
+
+  it("rejects another user's token and a missing user id", async () => {
+    expect(
+      await verifyBearerHeaders(
+        makeRequest({
+          Authorization: `Bearer ${USER_TWO_SECRET}`,
+          "X-User-Id": USER_ONE_ID,
+        }),
+        lookupSecret,
+      ),
+    ).toMatchObject({ ok: false, status: 401 });
+    expect(
+      await verifyBearerHeaders(
+        makeRequest({ Authorization: `Bearer ${USER_ONE_SECRET}` }),
+        lookupSecret,
+      ),
+    ).toMatchObject({ ok: false, status: 401 });
+  });
+
+  it("returns null without an Authorization header (HMAC mode)", async () => {
+    const lookup = vi.fn(lookupSecret);
+    expect(
+      await verifyBearerHeaders(
+        makeRequest({ "X-User-Id": USER_ONE_ID }),
+        lookup,
+      ),
+    ).toBeNull();
+    expect(lookup).not.toHaveBeenCalled();
   });
 });

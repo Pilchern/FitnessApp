@@ -10,6 +10,7 @@ import {
 import {
   SupabaseBloodPressureRepository,
   SupabaseBodyMetricRepository,
+  SupabaseCardioSeriesRepository,
   SupabaseCardioSessionRepository,
   SupabaseDailyActivityMetricRepository,
   SupabaseImportBatchRepository,
@@ -105,6 +106,46 @@ export function createOvernightMetricsService() {
 /** Home blood pressure from Health Auto Export. Admin client: no user session. */
 export function createBloodPressureRepository() {
   return new SupabaseBloodPressureRepository(createSupabaseAdminClient());
+}
+
+/** Per-ride sample series from Health Auto Export. Admin client: no user session. */
+export function createCardioSeriesRepository() {
+  return new SupabaseCardioSeriesRepository(createSupabaseAdminClient());
+}
+
+/**
+ * Records a Health Auto Export request the endpoint rejected after it knew
+ * the user (oversized body, bad JSON, too many items, a sync error), as a
+ * failed sync_job_runs row the Connected apps page counts. Unauthenticated
+ * rejections are only logged: writing rows for them would let anyone fill
+ * the table. Never throws.
+ */
+export async function recordAppleHealthWebhookRejection(
+  userId: string,
+  rejection: { status: number; code: string; message: string },
+) {
+  try {
+    const now = new Date().toISOString();
+    const { error } = await createSupabaseAdminClient()
+      .from("sync_job_runs")
+      .insert({
+        user_id: userId,
+        job_type: "apple_health_webhook_rejected",
+        status: "failed",
+        trigger_type: "webhook",
+        started_at: now,
+        finished_at: now,
+        error_code: rejection.code,
+        error_message: `${rejection.status}: ${rejection.message}`,
+        payload: { provider: "apple_health", httpStatus: rejection.status },
+      });
+    if (error) throw error;
+  } catch (error) {
+    console.error(
+      "Recording a rejected Health Auto Export request failed",
+      error,
+    );
+  }
 }
 
 export function createAppleHealthDailyMetricsOrchestrator() {

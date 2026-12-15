@@ -1,6 +1,7 @@
 import { getIntegrationsPageData } from "../server";
 import { AppleHealthConnectionCard } from "./apple-health-connection-card";
 import { ImportBatchesCard } from "./import-batches-card";
+import { SyncHealthCard } from "./sync-health-card";
 import { SyncRunsCard } from "./sync-runs-card";
 import { WithingsConnectionCard } from "./withings-connection-card";
 import { PageHeader } from "@/components/shared/page-header";
@@ -50,6 +51,8 @@ export async function IntegrationsScreen({
         userId={data.userId}
         appUrl={data.appUrl}
       />
+
+      <SyncHealthCard health={data.appleHealthSyncHealth} />
 
       <div className="grid gap-6 xl:grid-cols-2">
         <SyncRunsCard

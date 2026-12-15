@@ -7,6 +7,7 @@ export * from "./modules/body-metrics/body-metric";
 export * from "./modules/body-metrics/body-metric-helpers";
 export * from "./modules/body-metrics/blood-pressure";
 export * from "./modules/cardio/cardio-session";
+export * from "./modules/cardio/cardio-series";
 export * from "./modules/daily-activity/daily-activity-metric";
 export * from "./modules/daily-activity/peer-fitness";
 export * from "./modules/integrations/cross-provider-dedup";

@@ -67,11 +67,15 @@ function safeEqualUtf8(a: string, b: string): boolean {
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-export async function verifyAppleHealthRequest(
+type SecretResult =
+  | { ok: true; userId: string; secret: string }
+  | { ok: false; status: number; error: string };
+
+/** X-User-Id checked and that user's webhook secret looked up. */
+async function secretForRequest(
   request: NextRequest,
-  rawBody: string,
   lookupSecret: AppleHealthSecretLookup,
-): Promise<AppleHealthAuthResult> {
+): Promise<SecretResult> {
   const userId = request.headers.get("X-User-Id");
   if (!userId) {
     return { ok: false, status: 401, error: "Missing X-User-Id header." };
@@ -102,17 +106,51 @@ export async function verifyAppleHealthRequest(
       error: "No Apple Health webhook token configured for this user.",
     };
   }
+  return { ok: true, userId, secret };
+}
+
+function checkBearer(
+  authHeader: string,
+  userId: string,
+  secret: string,
+): AppleHealthAuthResult {
+  const token = authHeader.startsWith("Bearer ")
+    ? authHeader.slice(7)
+    : authHeader;
+  if (!safeEqualUtf8(token, secret)) {
+    return { ok: false, status: 401, error: "Invalid bearer token." };
+  }
+  return { ok: true, userId };
+}
+
+/**
+ * Bearer mode from the headers alone, so a route can authenticate before it
+ * reads (and allocates) the body. Null when the request has no Authorization
+ * header: the caller then reads a small-capped body and uses
+ * verifyAppleHealthRequest for HMAC.
+ */
+export async function verifyBearerHeaders(
+  request: NextRequest,
+  lookupSecret: AppleHealthSecretLookup,
+): Promise<AppleHealthAuthResult | null> {
+  const authHeader = request.headers.get("Authorization");
+  if (!authHeader) return null;
+  const found = await secretForRequest(request, lookupSecret);
+  if (!found.ok) return found;
+  return checkBearer(authHeader, found.userId, found.secret);
+}
+
+export async function verifyAppleHealthRequest(
+  request: NextRequest,
+  rawBody: string,
+  lookupSecret: AppleHealthSecretLookup,
+): Promise<AppleHealthAuthResult> {
+  const found = await secretForRequest(request, lookupSecret);
+  if (!found.ok) return found;
+  const { userId, secret } = found;
 
   const authHeader = request.headers.get("Authorization");
-  if (authHeader) {
-    const token = authHeader.startsWith("Bearer ")
-      ? authHeader.slice(7)
-      : authHeader;
-    if (!safeEqualUtf8(token, secret)) {
-      return { ok: false, status: 401, error: "Invalid bearer token." };
-    }
-    return { ok: true, userId };
-  }
+  if (authHeader) return checkBearer(authHeader, userId, secret);
 
   const timestampHeader = request.headers.get("X-Timestamp");
   const signatureHeader = request.headers.get("X-Signature");
