@@ -718,6 +718,56 @@ describe("CardioSessionService.upsertImported same-provider twins", () => {
     });
   });
 
+  it("fills heart rate recovery and the VO2 kind from a twin without power", async () => {
+    const repository = createCardioRepository([
+      storedAppleHealthRide({ hardMinutes: 10 }),
+    ]);
+    repository.update.mockResolvedValue(storedAppleHealthRide());
+    const service = new CardioSessionService(repository as never);
+
+    await service.upsertImported(userId, {
+      ...importedAppleHealthRide,
+      sessionKind: "vo2",
+      intervalStructure: "4 x 4 min",
+      hardMinutes: 12,
+      hrPlus1Min: 150,
+      hrPlus2Min: 135,
+    });
+
+    expect(repository.update).toHaveBeenCalledWith({
+      id: twinId,
+      userId,
+      sessionKind: "vo2",
+      intervalStructure: "4 x 4 min",
+      hrPlus1Min: 150,
+      hrPlus2Min: 135,
+    });
+  });
+
+  it("never replaces recorded recovery or minutes from a twin without power", async () => {
+    const repository = createCardioRepository([
+      storedAppleHealthRide({
+        sessionKind: "vo2",
+        hrPlus1Min: 152,
+        hrPlus2Min: 132,
+        hardMinutes: 12,
+        zone2Minutes: 5,
+      }),
+    ]);
+    const service = new CardioSessionService(repository as never);
+
+    await service.upsertImported(userId, {
+      ...importedAppleHealthRide,
+      sessionKind: "vo2",
+      hardMinutes: 9,
+      zone2Minutes: 7,
+      hrPlus1Min: 142,
+      hrPlus2Min: 127,
+    });
+
+    expect(repository.update).not.toHaveBeenCalled();
+  });
+
   it("keeps a same-start ride of a different length", async () => {
     const repository = createCardioRepository([
       storedAppleHealthRide({ durationMinutes: 20 }),
