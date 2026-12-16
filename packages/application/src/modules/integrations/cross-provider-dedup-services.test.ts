@@ -495,6 +495,74 @@ describe("CardioSessionService.upsertImported VO2 by heart rate", () => {
 
     expect(repository.update).not.toHaveBeenCalled();
   });
+
+  it("replaces the heart rate estimate when the power-timed reps arrive", async () => {
+    const repository = createCardioRepository([]);
+    repository.findByExternalId.mockResolvedValue(
+      storedCardio({
+        id,
+        sessionKind: "vo2",
+        intervalStructure: "4 x 4 min work / 4 min recovery",
+        hrPlus1Min: 142,
+        hrPlus2Min: 127,
+        source: importedAppleHealthRide.source,
+      }),
+    );
+    repository.update.mockResolvedValue(storedCardio({ id }));
+    const service = new CardioSessionService(repository as never);
+
+    await service.upsertImported(userId, {
+      ...importedAppleHealthRide,
+      sessionKind: "vo2",
+      avgOutput: 120,
+      intervalOutputs: [200, 205, 198, 201],
+      hrPlus1Min: 152,
+      hrPlus2Min: 132,
+    });
+
+    expect(repository.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id,
+        intervalOutputs: [200, 205, 198, 201],
+        hrPlus1Min: 152,
+        hrPlus2Min: 132,
+      }),
+    );
+  });
+
+  it("keeps recovery once the reps are already on the row", async () => {
+    const repository = createCardioRepository([]);
+    repository.findByExternalId.mockResolvedValue(
+      storedCardio({
+        id,
+        sessionKind: "vo2",
+        avgOutput: 120,
+        intervalOutputs: [200, 205, 198, 201],
+        hrPlus1Min: 150,
+        hrPlus2Min: 130,
+        source: importedAppleHealthRide.source,
+      }),
+    );
+    repository.update.mockResolvedValue(storedCardio({ id }));
+    const service = new CardioSessionService(repository as never);
+
+    await service.upsertImported(userId, {
+      ...importedAppleHealthRide,
+      sessionKind: "vo2",
+      avgOutput: 120,
+      intervalOutputs: [200, 205, 198, 201],
+      hrPlus1Min: 152,
+      hrPlus2Min: 132,
+    });
+
+    const calls = repository.update.mock.calls as unknown as Array<
+      [Record<string, unknown>]
+    >;
+    for (const [arg] of calls) {
+      expect(arg).not.toHaveProperty("hrPlus1Min");
+      expect(arg).not.toHaveProperty("hrPlus2Min");
+    }
+  });
 });
 
 describe("CardioSessionService.upsertImported same-provider twins", () => {

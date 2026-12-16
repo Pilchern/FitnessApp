@@ -123,11 +123,24 @@ function measuredRidePatch(
       existing.intervalStructure ?? incoming.intervalStructure ?? null;
   }
   // Heart rate recovery fills in only where none is recorded (typed in by
-  // hand wins over the per-minute estimate).
-  if (incoming.hrPlus1Min != null && existing.hrPlus1Min == null) {
+  // hand wins over the per-minute estimate). The one exception: when this
+  // push is the one that brings the power-detected reps, its recovery is
+  // timed from the last rep's real end, so it replaces the earlier estimate
+  // a synced copy without power made from heart rate alone.
+  const powerTimed =
+    patch.intervalOutputs != null && existing.source.sourceType === "imported";
+  if (
+    incoming.hrPlus1Min != null &&
+    incoming.hrPlus1Min !== existing.hrPlus1Min &&
+    (existing.hrPlus1Min == null || powerTimed)
+  ) {
     patch.hrPlus1Min = incoming.hrPlus1Min;
   }
-  if (incoming.hrPlus2Min != null && existing.hrPlus2Min == null) {
+  if (
+    incoming.hrPlus2Min != null &&
+    incoming.hrPlus2Min !== existing.hrPlus2Min &&
+    (existing.hrPlus2Min == null || powerTimed)
+  ) {
     patch.hrPlus2Min = incoming.hrPlus2Min;
   }
   // Program v2.23: a planned tempo day's ride synced as Zone 2 earlier
