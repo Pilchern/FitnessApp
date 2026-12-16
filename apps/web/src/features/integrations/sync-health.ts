@@ -11,7 +11,6 @@ export type SyncHealthStream =
   | "daily"
   | "sleep"
   | "overnight"
-  | "nutrition"
   | "walking"
   | "blood_pressure";
 
@@ -67,12 +66,6 @@ export const SYNC_HEALTH_STREAMS: StreamRule[] = [
     label: "Overnight vitals",
     staleAfterDays: 1,
     rule: "Stale after 1 day",
-  },
-  {
-    key: "nutrition",
-    label: "Nutrition",
-    staleAfterDays: 2,
-    rule: "Stale after 2 days",
   },
   {
     key: "walking",
@@ -139,4 +132,43 @@ export function buildSyncHealth(
     }
     return { key: stream.key, label: stream.label, ...f, stale, note };
   });
+}
+
+/** A Health Auto Export receipt row (sync_job_runs, one per synced request). */
+export type ReceiptRow = {
+  createdAt: string;
+  payload: {
+    via?: string;
+    metrics?: Record<string, unknown>;
+    ignoredMetrics?: string[];
+    workouts?: unknown[];
+  } | null;
+};
+
+export type ReceiptSummary = {
+  lastAt: string;
+  lastVia: string | null;
+  lastMetrics: number;
+  lastWorkouts: number;
+  requests7d: number;
+  /** Metric names requests carried that the mapper does not read. */
+  ignoredMetrics: string[];
+};
+
+/** Latest request and the union of ignored metric names; rows newest first. */
+export function summarizeReceipts(rows: ReceiptRow[]): ReceiptSummary | null {
+  const last = rows[0];
+  if (!last) return null;
+  const ignored = new Set<string>();
+  for (const row of rows) {
+    for (const name of row.payload?.ignoredMetrics ?? []) ignored.add(name);
+  }
+  return {
+    lastAt: last.createdAt,
+    lastVia: last.payload?.via ?? null,
+    lastMetrics: Object.keys(last.payload?.metrics ?? {}).length,
+    lastWorkouts: last.payload?.workouts?.length ?? 0,
+    requests7d: rows.length,
+    ignoredMetrics: [...ignored].sort(),
+  };
 }

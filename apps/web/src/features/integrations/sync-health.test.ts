@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildSyncHealth,
+  summarizeReceipts,
   type SyncHealthFacts,
   type SyncHealthStream,
 } from "./sync-health";
@@ -22,7 +23,6 @@ const facts = (
   daily: fresh,
   sleep: fresh,
   overnight: fresh,
-  nutrition: fresh,
   walking: fresh,
   blood_pressure: fresh,
   ...over,
@@ -37,7 +37,7 @@ describe("buildSyncHealth", () => {
       timeZone: TZ,
       plannedRideDates: ["2026-12-15"],
     });
-    expect(rows).toHaveLength(8);
+    expect(rows).toHaveLength(7);
     expect(rows.every((r) => !r.stale)).toBe(true);
   });
 
@@ -58,26 +58,58 @@ describe("buildSyncHealth", () => {
     expect(row(none, "workouts").stale).toBe(false);
   });
 
-  it("flags sleep and daily after 1 day, nutrition after 2", () => {
+  it("flags sleep and daily after 1 day", () => {
     const rows = buildSyncHealth(
       facts({
         sleep: { ...fresh, lastReceivedAt: hoursAgo(30) },
         daily: { ...fresh, lastReceivedAt: hoursAgo(20) },
-        nutrition: { ...fresh, lastReceivedAt: hoursAgo(40) },
       }),
       { now: NOW, timeZone: TZ, plannedRideDates: [] },
     );
     expect(row(rows, "sleep").stale).toBe(true);
     expect(row(rows, "daily").stale).toBe(false);
-    expect(row(rows, "nutrition").stale).toBe(false);
     const stale = buildSyncHealth(
-      facts({ nutrition: { ...fresh, lastReceivedAt: hoursAgo(25 * 24) } }),
+      facts({ daily: { ...fresh, lastReceivedAt: hoursAgo(25 * 24) } }),
       { now: NOW, timeZone: TZ, plannedRideDates: [] },
     );
-    expect(row(stale, "nutrition")).toMatchObject({
+    expect(row(stale, "daily")).toMatchObject({
       stale: true,
       note: "Last received 25 days ago",
     });
+    expect(rows.map((r) => r.key)).not.toContain("nutrition");
+  });
+
+  it("summarizes the latest receipt and every ignored metric name", () => {
+    const summary = summarizeReceipts([
+      {
+        createdAt: "2026-12-16T15:54:00.000Z",
+        payload: {
+          via: "relay_upload",
+          metrics: {},
+          ignoredMetrics: [],
+          workouts: [{ name: "Indoor Cycling" }],
+        },
+      },
+      {
+        createdAt: "2026-12-16T15:51:00.000Z",
+        payload: {
+          via: "relay",
+          metrics: { step_count: {}, protein: {} },
+          ignoredMetrics: ["protein", "dietary_energy"],
+          workouts: [],
+        },
+      },
+      { createdAt: "2026-12-15T15:51:00.000Z", payload: null },
+    ]);
+    expect(summary).toEqual({
+      lastAt: "2026-12-16T15:54:00.000Z",
+      lastVia: "relay_upload",
+      lastMetrics: 0,
+      lastWorkouts: 1,
+      requests7d: 3,
+      ignoredMetrics: ["dietary_energy", "protein"],
+    });
+    expect(summarizeReceipts([])).toBeNull();
   });
 
   it("never flags walking, blood pressure or power, and flags nothing received", () => {

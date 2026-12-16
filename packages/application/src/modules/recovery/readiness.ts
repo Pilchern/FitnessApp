@@ -26,7 +26,8 @@ import { strainFromTrimp } from "./strain-sleep";
  *   last 7 days against your 4-week weekly average. Weighted lightly: the
  *   acute:chronic ratio has no validated threshold (Impellizzeri 2020), but a
  *   big day or week is context the physiology may not show yet.
- * - Fuel: yesterday's calories and protein against target, and alcohol.
+ * - Fuel: last night's drinks (calories and protein were dropped with
+ *   nutrition tracking, 2026-12-16).
  * - You: soreness, stress, energy and the knee check when logged; how you feel
  *   (one tap) is blended in at 30% (Saw 2016: subjective measures track
  *   training stress at least as well as objective ones).
@@ -103,13 +104,6 @@ export type DailyReadiness =
       reason: string;
     };
 
-export type ReadinessFuelDay = {
-  date: string;
-  calories: number | null;
-  proteinGrams: number | null;
-  alcoholCount: number;
-};
-
 export type ReadinessOptions = {
   /** Sleep need in hours asleep; last night and the 7-night average score against it. */
   sleepTargetHours?: number;
@@ -118,14 +112,6 @@ export type ReadinessOptions = {
    * missing from it count as rest days.
    */
   trimpByDate?: Record<string, number>;
-  /** Dates with a lift, for the lift-day calorie target. */
-  liftDates?: string[];
-  nutrition?: ReadinessFuelDay[];
-  fuelTargets?: {
-    proteinGrams: number | null;
-    caloriesLiftDay: number | null;
-    caloriesRestDay: number | null;
-  };
   /** Morning knee checks by date. */
   kneeChecks?: { date: string; check: KneeCheck }[];
 };
@@ -664,7 +650,7 @@ function scoreDay(
     caps.push("Knee check says knee off: leg block replaced today");
     score = Math.min(score, FAIR_CAP);
   }
-  const drinks = drinksBefore(day, dayBefore, options);
+  const drinks = drinksBefore(day);
   if (drinks >= HEAVY_DRINKS) {
     caps.push(`${drinks} drinks logged last night`);
     score = Math.min(score, FAIR_CAP);
@@ -895,61 +881,24 @@ function loadContributors(
   return out;
 }
 
-function drinksBefore(
-  day: RecoveryCheckin,
-  dayBefore: string,
-  options: ReadinessOptions,
-) {
-  const logged =
-    options.nutrition?.find((n) => n.date === dayBefore)?.alcoholCount ?? 0;
-  return Math.max(logged, day.alcoholCount ?? 0);
+function drinksBefore(day: RecoveryCheckin) {
+  return day.alcoholCount ?? 0;
 }
 
-/** Yesterday's calories and protein against target, less alcohol. */
+/** Last night's drinks (nutrition is not tracked since 2026-12-16). */
 function fuelContributor(
   day: RecoveryCheckin,
   dayBefore: string,
   options: ReadinessOptions,
 ): Draft | null {
-  const log = options.nutrition?.find((n) => n.date === dayBefore);
-  const drinks = drinksBefore(day, dayBefore, options);
-  const targets = options.fuelTargets;
-  const parts: string[] = [];
-  const scores: number[] = [];
-
-  const liftDay = options.liftDates?.includes(dayBefore) ?? false;
-  const calorieTarget = liftDay
-    ? (targets?.caloriesLiftDay ?? targets?.caloriesRestDay ?? null)
-    : (targets?.caloriesRestDay ?? targets?.caloriesLiftDay ?? null);
-  if (log?.calories != null && log.calories > 0 && calorieTarget) {
-    const pct = ((log.calories - calorieTarget) / calorieTarget) * 100;
-    // Under-fuelling hurts recovery more than a modest surplus.
-    const cost =
-      pct < -10 ? (-pct - 10) * 1.5 : pct > 15 ? (pct - 15) * 0.5 : 0;
-    scores.push(clamp(85 - cost, FLOOR, 85));
-    parts.push(
-      `${Math.round(log.calories).toLocaleString("en-US")} kcal of ${calorieTarget.toLocaleString("en-US")}`,
-    );
-  }
-  if (log?.proteinGrams != null && targets?.proteinGrams) {
-    const shortPct = Math.max(
-      0,
-      ((targets.proteinGrams - log.proteinGrams) / targets.proteinGrams) * 100,
-    );
-    scores.push(clamp(90 - shortPct * 1.5, FLOOR, 90));
-    parts.push(
-      `${Math.round(log.proteinGrams)} g protein of ${targets.proteinGrams}`,
-    );
-  }
-  if (scores.length === 0 && drinks === 0) return null;
-  const base = scores.length > 0 ? mean(scores) : 85;
-  if (drinks > 0) parts.push(`${drinks} drink${drinks === 1 ? "" : "s"}`);
+  const drinks = drinksBefore(day);
+  if (drinks === 0) return null;
   return {
     key: "fuel",
     group: "fuel",
     label: "Fuel, yesterday",
-    score: clamp(base - drinks * 15, FLOOR, 90),
-    detail: parts.join(", "),
+    score: clamp(85 - drinks * 15, FLOOR, 90),
+    detail: `${drinks} drink${drinks === 1 ? "" : "s"}`,
   };
 }
 

@@ -1,8 +1,4 @@
 export * from "./modules/cardio/cardio-helpers";
-export * from "./modules/nutrition/nutrition-log-helpers";
-export * from "./modules/nutrition/nutrition-log-repository";
-export * from "./modules/nutrition/nutrition-log-schemas";
-export * from "./modules/nutrition/nutrition-log-service";
 export * from "./modules/body-metrics/body-metric";
 export * from "./modules/body-metrics/body-metric-helpers";
 export * from "./modules/body-metrics/blood-pressure";
@@ -75,5 +71,4 @@ export * from "./modules/body-composition/dexa";
 export * from "./modules/body-composition/dexa-targets";
 export * from "./modules/body-composition/dexa-calibration";
 export * from "./modules/program/weekly-scoreboard";
-export * from "./modules/insights/calorie-calibration";
 export * from "./modules/body-composition/dexa-schedule";

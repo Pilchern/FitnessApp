@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   createAppleHealthDailyMetricsOrchestrator,
-  createAppleHealthNutritionOrchestrator,
   createAppleHealthSleepOrchestrator,
   createAppleHealthWebhookSecretLookup,
   createAppleHealthWorkoutOrchestrator,
   createBloodPressureRepository,
   createCardioSeriesRepository,
   createOvernightMetricsService,
+  recordAppleHealthWebhookReceipt,
   recordAppleHealthWebhookRejection,
   takeHealthAutoExportUpload,
 } from "@/lib/server/integrations";
@@ -51,6 +51,7 @@ import {
 import {
   mapHealthAutoExport,
   RIDE_PATTERN,
+  summarizeHealthAutoExport,
   type HealthAutoExportBody,
   type MappedHealthAutoExport,
   type WalkingDay,
@@ -232,9 +233,8 @@ async function syncWalking(userId: string, days: WalkingDay[]) {
  * Health Auto Export (iOS) REST automation target. Accepts that app's native
  * JSON ({ data: { metrics, workouts } }) and fans it out to the same three
  * orchestrators the sleep, daily-metrics and workouts webhooks use, so one
- * phone-side automation covers all three. Dietary metrics (dietary_energy,
- * protein, carbohydrates, total_fat, fiber) go to the nutrition sync, which
- * writes nutrition_logs. Mapping rules (rides only, no weight, overlapping
+ * phone-side automation covers all three. Nutrition is not tracked: dietary
+ * metrics are ignored (listed on the receipt). Mapping rules (rides only, no weight, overlapping
  * rides deduped, Watch strength workouts merged into the day's lift session)
  * live in ../health-auto-export.ts.
  *
@@ -250,7 +250,7 @@ export async function POST(request: NextRequest) {
   }
 
   // Bearer mode (Health Auto Export): authenticate from the headers first,
-  // then read up to 3 MB. HMAC mode signs the body, so it must read first and
+  // then read up to 4.25 MB. HMAC mode signs the body, so it must read first and
   // keeps the 256 KB cap.
   const lookupSecret = createAppleHealthWebhookSecretLookup();
   const bearer = await verifyBearerHeaders(request, lookupSecret);
@@ -389,7 +389,6 @@ export async function POST(request: NextRequest) {
     sleep: mapped.sleep.length,
     workouts: mapped.workouts.length,
     strengthWorkouts: mapped.strengthWorkouts.length,
-    nutrition: mapped.nutrition.length,
     walking: mapped.walking.length,
     bloodPressure: mapped.bloodPressure.length,
   };
@@ -449,15 +448,6 @@ export async function POST(request: NextRequest) {
         )
       : 0;
 
-    const nutrition =
-      mapped.nutrition.length > 0
-        ? await createAppleHealthNutritionOrchestrator().syncNutrition({
-            userId,
-            triggerType: "webhook",
-            items: mapped.nutrition,
-          })
-        : null;
-
     const walking = await syncWalking(userId, mapped.walking);
 
     if (mapped.bloodPressure.length > 0) {
@@ -483,19 +473,30 @@ export async function POST(request: NextRequest) {
       mapped.strengthWorkouts,
     );
 
-    return NextResponse.json({
-      ok: true,
+    const result = {
       dailyMetrics: daily?.processedItemCount ?? 0,
       sleep: sleep?.processedItemCount ?? 0,
       overnightNights: overnight,
       workouts: workouts?.processedItemCount ?? 0,
       rideSeries,
-      nutrition: nutrition?.processedItemCount ?? 0,
       walking,
       bloodPressure: mapped.bloodPressure.length,
       habitsCompleted: habitsCompleted + daylightHabitsCompleted,
       strengthMerged,
+    };
+    await recordAppleHealthWebhookReceipt(userId, {
+      bytes: Buffer.byteLength(rawBody, "utf8"),
+      via:
+        uploadPath != null
+          ? "relay_upload"
+          : request.headers.get(HAE_RELAY_CHECK_HEADER) === "direct"
+            ? "relay"
+            : "direct",
+      ...summarizeHealthAutoExport(body),
+      mapped: counted,
+      result,
     });
+    return NextResponse.json({ ok: true, ...result });
   } catch (error) {
     console.error(LOG_PREFIX, "Sync failed:", error);
     return reject(request, userId, 500, { error: "sync_failed" });

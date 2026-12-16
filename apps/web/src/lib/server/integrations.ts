@@ -17,7 +17,6 @@ import {
   SupabaseIntegrationConnectionRepository,
   SupabaseIntegrationCredentialRepository,
   SupabaseIntegrationStatusRepository,
-  SupabaseNutritionLogRepository,
   SupabaseOvernightSampleRepository,
   SupabaseRawImportEventRepository,
   SupabaseRecoveryCheckinRepository,
@@ -26,7 +25,6 @@ import {
 import { WithingsBodyMetricsAdapter } from "@fitness-app/integrations";
 import {
   AppleHealthDailyMetricsSyncOrchestrator,
-  AppleHealthNutritionSyncOrchestrator,
   AppleHealthSleepSyncOrchestrator,
   AppleHealthWorkoutSyncOrchestrator,
   BodyMetricSyncOrchestrator,
@@ -148,6 +146,40 @@ export async function recordAppleHealthWebhookRejection(
   }
 }
 
+/** Job type of the per-request receipt (names and counts, no values). */
+export const APPLE_HEALTH_WEBHOOK_RECEIVED_JOB =
+  "apple_health_webhook_received";
+
+/**
+ * Records a Health Auto Export request that synced: how it came (direct,
+ * through the relay, or as a relayed upload), its size, the metric names,
+ * units and point counts it carried, the names the mapper ignored, and what
+ * was mapped. No values. The sync health card reads it to tell "sent but
+ * not read" (a renamed metric) from "never sent". Never throws.
+ */
+export async function recordAppleHealthWebhookReceipt(
+  userId: string,
+  receipt: Record<string, unknown>,
+) {
+  try {
+    const now = new Date().toISOString();
+    const { error } = await createSupabaseAdminClient()
+      .from("sync_job_runs")
+      .insert({
+        user_id: userId,
+        job_type: APPLE_HEALTH_WEBHOOK_RECEIVED_JOB,
+        status: "succeeded",
+        trigger_type: "webhook",
+        started_at: now,
+        finished_at: now,
+        payload: { provider: "apple_health", ...receipt },
+      });
+    if (error) throw error;
+  } catch (error) {
+    console.error("Recording a Health Auto Export receipt failed", error);
+  }
+}
+
 /**
  * Reads a Health Auto Export body the relay parked in Storage, then deletes
  * it (read once). The caller has checked the path is in the user's folder.
@@ -197,24 +229,6 @@ export function createAppleHealthDailyMetricsOrchestrator() {
 
   return new AppleHealthDailyMetricsSyncOrchestrator(
     new SupabaseDailyActivityMetricRepository(client),
-    new SupabaseIntegrationConnectionRepository(client),
-    new SupabaseSyncJobRunRepository(client),
-    new SupabaseImportBatchRepository(client),
-    new SupabaseRawImportEventRepository(client),
-  );
-}
-
-export function createAppleHealthNutritionOrchestrator() {
-  if (!hasAppleHealthServerEnv()) {
-    throw new Error(
-      "Apple Health integration is not configured. Add INTEGRATION_ENCRYPTION_KEY to your env.",
-    );
-  }
-
-  const client = createSupabaseAdminClient();
-
-  return new AppleHealthNutritionSyncOrchestrator(
-    new SupabaseNutritionLogRepository(client),
     new SupabaseIntegrationConnectionRepository(client),
     new SupabaseSyncJobRunRepository(client),
     new SupabaseImportBatchRepository(client),

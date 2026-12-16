@@ -3,6 +3,7 @@ import "server-only";
 import { headers } from "next/headers";
 import { requireCurrentUser } from "@/lib/server/auth";
 import {
+  APPLE_HEALTH_WEBHOOK_RECEIVED_JOB,
   createIntegrationStatusService,
   getWithingsIntegrationConfig,
   hasAppleHealthWebhookToken,
@@ -24,6 +25,8 @@ import {
 import {
   buildSyncHealth,
   localDateOf,
+  summarizeReceipts,
+  type ReceiptRow,
   type SyncHealthFacts,
   type SyncHealthStream,
 } from "./sync-health";
@@ -103,10 +106,6 @@ const RAW_EVENT_STREAMS = {
     jobType: "apple_health_daily_metrics_sync",
   },
   sleep: { eventType: "sleep_night", jobType: "apple_health_sleep_sync" },
-  nutrition: {
-    eventType: "nutrition_daily",
-    jobType: "apple_health_nutrition_sync",
-  },
 } as const;
 
 /** Rejected Health Auto Export requests (401/413/400 after auth), by the route. */
@@ -187,7 +186,7 @@ async function getAppleHealthSyncHealth(userId: string, timeZone: string) {
     workouts,
     daily,
     sleep,
-    nutrition,
+    receipts,
     powerReceived,
     powerMapped,
     overnight,
@@ -199,7 +198,14 @@ async function getAppleHealthSyncHealth(userId: string, timeZone: string) {
     rawEventFacts(client, userId, since, RAW_EVENT_STREAMS.workouts),
     rawEventFacts(client, userId, since, RAW_EVENT_STREAMS.daily),
     rawEventFacts(client, userId, since, RAW_EVENT_STREAMS.sleep),
-    rawEventFacts(client, userId, since, RAW_EVENT_STREAMS.nutrition),
+    client
+      .from("sync_job_runs")
+      .select("created_at, payload")
+      .eq("user_id", userId)
+      .eq("job_type", APPLE_HEALTH_WEBHOOK_RECEIVED_JOB)
+      .gte("created_at", since)
+      .order("created_at", { ascending: false })
+      .limit(500),
     latest(
       client
         .from("raw_import_events")
@@ -288,11 +294,18 @@ async function getAppleHealthSyncHealth(userId: string, timeZone: string) {
     daily,
     sleep,
     overnight: stored(overnight),
-    nutrition,
     walking: stored(walking),
     blood_pressure: stored(bloodPressure),
   };
   const lastRejected = rejected.data?.[0];
+  const receipt = summarizeReceipts(
+    (receipts.data ?? []).map(
+      (r): ReceiptRow => ({
+        createdAt: r.created_at as string,
+        payload: r.payload as ReceiptRow["payload"],
+      }),
+    ),
+  );
   return {
     rows: buildSyncHealth(facts, {
       now,
@@ -306,6 +319,12 @@ async function getAppleHealthSyncHealth(userId: string, timeZone: string) {
       ),
       lastMappedLabel: formatIntegrationDateTime(row.lastMappedAt, timeZone),
     })),
+    lastRequest: receipt
+      ? {
+          ...receipt,
+          lastAtLabel: formatIntegrationDateTime(receipt.lastAt, timeZone),
+        }
+      : null,
     rejected7d: rejected.count ?? 0,
     lastRejected: lastRejected
       ? {

@@ -1,13 +1,15 @@
 import type { IntegrationStatusSnapshot } from "@fitness-app/application";
 import type { IntegrationConnection } from "@fitness-app/domain";
 import type { AppleHealthStream, AppleHealthStreamStatus } from "./helpers";
-import type { SyncHealthRow } from "./sync-health";
+import type { ReceiptSummary, SyncHealthRow } from "./sync-health";
 
 export type AppleHealthSyncHealth = {
   rows: (SyncHealthRow & {
     lastReceivedLabel: string;
     lastMappedLabel: string;
   })[];
+  /** Latest synced Health Auto Export request (7 days), with ignored metric names. */
+  lastRequest: (ReceiptSummary & { lastAtLabel: string }) | null;
   /** Health Auto Export requests the endpoint rejected in the last 7 days. */
   rejected7d: number;
   lastRejected: { at: string; reason: string | null } | null;

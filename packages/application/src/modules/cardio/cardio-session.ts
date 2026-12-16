@@ -161,6 +161,37 @@ function measuredRidePatch(
   return Object.keys(patch).length > 0 ? patch : null;
 }
 
+/**
+ * What a twin copy without power may add to the stored row: only what the
+ * row is missing. Heart rate recovery, the VO2 or tempo kind a planned day
+ * earns from heart rate, and hard or Zone 2 minutes fill in when empty;
+ * nothing measured is replaced, so two copies can't overwrite each other on
+ * every re-push.
+ */
+function noPowerTwinPatch(
+  existing: CardioSession,
+  incoming: Parameters<typeof measuredRidePatch>[1],
+): MeasuredRideFields {
+  const patch = measuredRidePatch(existing, incoming);
+  if (!patch) return {};
+  const fill: MeasuredRideFields = {};
+  if (patch.sessionKind) {
+    fill.sessionKind = patch.sessionKind;
+    if (patch.intervalStructure !== undefined) {
+      fill.intervalStructure = patch.intervalStructure;
+    }
+  }
+  if (patch.hrPlus1Min != null) fill.hrPlus1Min = patch.hrPlus1Min;
+  if (patch.hrPlus2Min != null) fill.hrPlus2Min = patch.hrPlus2Min;
+  if (patch.hardMinutes != null && existing.hardMinutes == null) {
+    fill.hardMinutes = patch.hardMinutes;
+  }
+  if (patch.zone2Minutes != null && existing.zone2Minutes == null) {
+    fill.zone2Minutes = patch.zone2Minutes;
+  }
+  return fill;
+}
+
 const cardioSessionKindSchema = z.enum([
   "zone2",
   "vo2",
@@ -533,7 +564,9 @@ export class CardioSessionService {
         ...(twin.distanceMeters == null && parsed.distanceMeters != null
           ? { distanceMeters: parsed.distanceMeters }
           : {}),
-        ...(parsed.avgOutput != null ? measuredRidePatch(twin, parsed) : {}),
+        ...(parsed.avgOutput != null
+          ? measuredRidePatch(twin, parsed)
+          : noPowerTwinPatch(twin, parsed)),
       };
       if (Object.keys(patch).length > 0) {
         const updated = await this.update({ id: twin.id, userId, ...patch });
