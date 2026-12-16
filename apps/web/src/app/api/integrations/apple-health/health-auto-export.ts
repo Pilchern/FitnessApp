@@ -1,6 +1,5 @@
 import type {
   AppleHealthDailyMetricsPayload,
-  AppleHealthNutritionPayload,
   AppleHealthSleepPayload,
   AppleHealthWorkoutPayload,
 } from "@fitness-app/jobs";
@@ -31,6 +30,9 @@ import type {
  *
  * What is deliberately dropped:
  * - Weight and body fat: Withings syncs directly and outranks a relay.
+ * - Dietary metrics: nutrition is not tracked (Cronometer retired
+ *   2026-12-16). Any metric not in `READ_METRIC_NAMES` is ignored and shows
+ *   on the sync health card, so a renamed metric is visible.
  * - Workouts that are neither rides nor strength: Watch walks would count as
  *   Zone 2. Strength workouts are kept apart (`strengthWorkouts`) and merged
  *   into the day's lift session rather than imported as cardio.
@@ -119,8 +121,6 @@ export type MappedHealthAutoExport = {
   strengthWorkouts: WatchStrengthWorkout[];
   /** Night-time vitals points, averaged over sleep once stored. */
   overnightSamples: OvernightSample[];
-  /** Daily nutrition totals (Cronometer via HealthKit), one per date. */
-  nutrition: AppleHealthNutritionPayload[];
   /** Walking asymmetry and speed per day, for the knee gates. */
   walking: WalkingDay[];
   /** Home blood pressure readings (entered in the Health app). */
@@ -1231,79 +1231,6 @@ function shareHeartRateAcrossCopies(workouts: HaeWorkout[]): HaeWorkout[] {
   });
 }
 
-/**
- * Health Auto Export metric names for the dietary totals Cronometer writes
- * to HealthKit, and the payload field each one fills.
- */
-const NUTRITION_METRICS: Record<
-  string,
-  keyof Omit<AppleHealthNutritionPayload, "date">
-> = {
-  dietary_energy: "calories",
-  protein: "protein_g",
-  carbohydrates: "carbs_g",
-  total_fat: "fat_g",
-  fiber: "fiber_g",
-};
-
-/** Grams from a mass unit; null for a unit we do not recognise. */
-function dietaryGrams(units: string | undefined, qty: number): number | null {
-  const unit = (units ?? "g").trim().toLowerCase();
-  if (unit === "g" || unit === "gram" || unit === "grams") return qty;
-  if (unit === "mg") return qty / 1000;
-  if (unit === "kg") return qty * 1000;
-  if (unit === "oz") return qty * 28.349523125;
-  return null;
-}
-
-/** kcal from an energy unit; null for a unit we do not recognise. */
-function dietaryKcal(units: string | undefined, qty: number): number | null {
-  const unit = (units ?? "kcal").trim().toLowerCase();
-  if (unit === "kcal" || unit === "cal" || unit === "calories") return qty;
-  if (unit === "kj") return qty / KJ_PER_KCAL;
-  return null;
-}
-
-/**
- * Daily dietary totals. Points are summed per date, so a daily export and an
- * hourly one give the same total. Values keep two decimals; the sync
- * rounds to whole numbers after working out net carbs.
- */
-export function mapNutrition(
-  metrics: HaeMetric[],
-): AppleHealthNutritionPayload[] {
-  const byDate = new Map<string, AppleHealthNutritionPayload>();
-  for (const metric of metrics) {
-    const field = NUTRITION_METRICS[metric.name ?? ""];
-    if (!field) continue;
-    for (const point of metric.data ?? []) {
-      const date = toIsoDate(point.date);
-      const qty = point.qty;
-      if (!date || !isFiniteNumber(qty)) continue;
-      const value =
-        field === "calories"
-          ? dietaryKcal(metric.units, qty)
-          : dietaryGrams(metric.units, qty);
-      if (value == null) continue;
-      const row = byDate.get(date) ?? { date };
-      row[field] = (row[field] ?? 0) + value;
-      byDate.set(date, row);
-    }
-  }
-  // Two decimals: drops float noise (kJ sums) so a resend hashes the same.
-  return [...byDate.values()]
-    .map(
-      (row) =>
-        Object.fromEntries(
-          Object.entries(row).map(([key, value]) => [
-            key,
-            typeof value === "number" ? Math.round(value * 100) / 100 : value,
-          ]),
-        ) as AppleHealthNutritionPayload,
-    )
-    .sort((a, b) => a.date.localeCompare(b.date));
-}
-
 /** One day's walking asymmetry and speed (means of the day's samples). */
 export type WalkingDay = {
   date: string;
@@ -1491,7 +1418,6 @@ export function mapHealthAutoExport(
     workouts,
     strengthWorkouts,
     overnightSamples,
-    nutrition: mapNutrition(body.data?.metrics ?? []),
     walking: mapWalkingDays(body.data?.metrics ?? []),
     bloodPressure: mapBloodPressure(body.data?.metrics ?? []),
     workoutSeries,
@@ -1560,4 +1486,76 @@ export function mapBloodPressure(metrics: HaeMetric[]): BloodPressureReading[] {
   return [...byTime.values()].sort((a, b) =>
     a.measuredLocal.localeCompare(b.measuredLocal),
   );
+}
+
+/**
+ * Metric names the mapper reads. Anything else in a request is ignored and
+ * listed on the request's receipt, so a metric Health Auto Export or iOS
+ * renames shows up on the sync health card instead of going quiet.
+ */
+export const READ_METRIC_NAMES: ReadonlySet<string> = new Set([
+  ...OVERNIGHT_METRICS,
+  "time_in_daylight",
+  "step_count",
+  "resting_heart_rate",
+  "vo2_max",
+  "vo2max",
+  "apple_exercise_time",
+  "active_energy",
+  "sleep_analysis",
+  "walking_speed",
+  "blood_pressure",
+]);
+
+function isReadMetric(name: string) {
+  const lower = name.toLowerCase();
+  return READ_METRIC_NAMES.has(name) || lower.includes("asymmetry");
+}
+
+/** Shape of one request, without values: what arrived and what was ignored. */
+export type HaeRequestSummary = {
+  metrics: Record<string, { units: string | null; points: number }>;
+  ignoredMetrics: string[];
+  workouts: {
+    name: string;
+    date: string | null;
+    heartRate: number;
+    power: number;
+    cadence: number;
+  }[];
+};
+
+const MAX_SUMMARY_WORKOUTS = 50;
+
+/**
+ * Names, units and point counts of a Health Auto Export request (no values,
+ * no timestamps beyond a workout's date), for the receipt the route stores.
+ */
+export function summarizeHealthAutoExport(
+  body: HealthAutoExportBody,
+): HaeRequestSummary {
+  const metrics: HaeRequestSummary["metrics"] = {};
+  for (const metric of body.data?.metrics ?? []) {
+    const name = metric.name ?? "(unnamed)";
+    const prior = metrics[name];
+    metrics[name] = {
+      units: prior?.units ?? metric.units ?? null,
+      points: (prior?.points ?? 0) + (metric.data?.length ?? 0),
+    };
+  }
+  return {
+    metrics,
+    ignoredMetrics: Object.keys(metrics)
+      .filter((name) => !isReadMetric(name))
+      .sort(),
+    workouts: (body.data?.workouts ?? [])
+      .slice(0, MAX_SUMMARY_WORKOUTS)
+      .map((w) => ({
+        name: w.name ?? "(unnamed)",
+        date: toIsoDate(w.start),
+        heartRate: w.heartRateData?.length ?? 0,
+        power: w.cyclingPower?.length ?? 0,
+        cadence: w.cyclingCadence?.length ?? 0,
+      })),
+  };
 }

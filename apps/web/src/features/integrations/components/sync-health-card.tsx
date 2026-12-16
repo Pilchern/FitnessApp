@@ -4,6 +4,12 @@ type SyncHealthCardProps = {
   health: AppleHealthSyncHealth | null;
 };
 
+const VIA_LABEL: Record<string, string> = {
+  relay: "through the relay",
+  relay_upload: "through the relay (stored upload)",
+  direct: "straight to the app, not the relay",
+};
+
 /** Apple Health (Health Auto Export) sync health, one row per data stream. */
 export function SyncHealthCard({ health }: SyncHealthCardProps) {
   const staleCount = health?.rows.filter((r) => r.stale).length ?? 0;
@@ -42,6 +48,27 @@ export function SyncHealthCard({ health }: SyncHealthCardProps) {
                   }.`
                 : ""}
             </div>
+          ) : null}
+
+          {health.lastRequest ? (
+            <p className="mt-4 text-sm leading-6 text-ink/75">
+              Last request {health.lastRequest.lastAtLabel},{" "}
+              {VIA_LABEL[health.lastRequest.lastVia ?? ""] ?? "route unknown"}:{" "}
+              {health.lastRequest.lastMetrics} metrics,{" "}
+              {health.lastRequest.lastWorkouts} workouts.{" "}
+              {health.lastRequest.requests7d} requests in 7 days.
+            </p>
+          ) : (
+            <p className="mt-4 text-sm leading-6 text-ink/75">
+              No Health Auto Export request recorded in the last 7 days.
+            </p>
+          )}
+          {health.lastRequest?.ignoredMetrics.length ? (
+            <p className="mt-2 text-sm leading-6 text-ember">
+              Sent but not read (7 days):{" "}
+              {health.lastRequest.ignoredMetrics.join(", ")}. Remove them from
+              the automation, or a metric was renamed.
+            </p>
           ) : null}
 
           <div className="mt-4 overflow-x-auto">

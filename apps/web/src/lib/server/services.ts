@@ -10,7 +10,6 @@ import {
   DexaScanService,
   ExerciseOverrideService,
   InsightOrchestrator,
-  NutritionLogService,
   NutritionTargetService,
   ProgramService,
   RecoveryCheckinService,
@@ -31,7 +30,6 @@ import {
   SupabaseDexaScanRepository,
   SupabaseExerciseOverrideRepository,
   SupabaseInsightRepository,
-  SupabaseNutritionLogRepository,
   SupabaseProgramRepository,
   SupabaseRecoveryCheckinRepository,
   SupabaseStrengthSessionRepository,
@@ -112,9 +110,6 @@ export const createCoreServices = cache(async function createCoreServices(
   const weeklyReviewService = new WeeklyReviewService(
     new SupabaseWeeklyReviewRepository(resolvedClient),
   );
-  const nutritionService = new NutritionLogService(
-    new SupabaseNutritionLogRepository(resolvedClient),
-  );
   const nutritionTargetService = new NutritionTargetService(
     profileRepository,
     bodyMetricRepository,
@@ -150,7 +145,6 @@ export const createCoreServices = cache(async function createCoreServices(
     watchStrengthSyncService,
     strengthSummaryService,
     weeklyReviewService,
-    nutritionService,
     nutritionTargetService,
     trainingTemplateService,
     supplementService,

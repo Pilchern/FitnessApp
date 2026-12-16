@@ -382,46 +382,16 @@ describe("computeDailyReadiness", () => {
     expect(hard.groups.find((g) => g.group === "load")).toBeDefined();
   });
 
-  it("scores yesterday's fuel against target, and caps after heavy drinking", () => {
-    const opts = {
-      fuelTargets: {
-        proteinGrams: 180,
-        caloriesLiftDay: 2450,
-        caloriesRestDay: 2450,
-      },
-    };
-    const fed = scored(
-      computeDailyReadiness([...base(), tonight()], TODAY, {
-        ...opts,
-        nutrition: [
-          {
-            date: shift(TODAY, -1),
-            calories: 2400,
-            proteinGrams: 185,
-            alcoholCount: 0,
-          },
-        ],
-      }),
+  it("scores last night's drinks, and caps after heavy drinking", () => {
+    const dry = scored(computeDailyReadiness([...base(), tonight()], TODAY));
+    const drank = scored(
+      computeDailyReadiness([...base(), tonight({ alcoholCount: 3 })], TODAY),
     );
-    const under = scored(
-      computeDailyReadiness([...base(), tonight()], TODAY, {
-        ...opts,
-        nutrition: [
-          {
-            date: shift(TODAY, -1),
-            calories: 1500,
-            proteinGrams: 110,
-            alcoholCount: 3,
-          },
-        ],
-      }),
-    );
-    expect(component(fed, "fuel")?.detail).toBe(
-      "2,400 kcal of 2,450, 185 g protein of 180",
-    );
-    expect(component(under, "fuel")!.score).toBeLessThan(20);
-    expect(under.caps).toContain("3 drinks logged last night");
-    expect(under.score).toBeLessThanOrEqual(59);
+    expect(component(dry, "fuel")).toBeUndefined();
+    expect(component(drank, "fuel")?.detail).toBe("3 drinks");
+    expect(component(drank, "fuel")!.score).toBeLessThan(45);
+    expect(drank.caps).toContain("3 drinks logged last night");
+    expect(drank.score).toBeLessThanOrEqual(59);
   });
 
   it("blends in how you feel at 30%, and caps on rough or very sore", () => {

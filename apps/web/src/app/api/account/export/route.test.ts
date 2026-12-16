@@ -77,7 +77,7 @@ describe("summarizeExportCompleteness", () => {
   it("lists every truncated section, in the order given", () => {
     const result = summarizeExportCompleteness([
       {
-        section: "nutritionLogs",
+        section: "weeklyReviews",
         rowCount: EXPORT_DATE_RANGE_LIMIT,
         limit: EXPORT_DATE_RANGE_LIMIT,
       },
@@ -94,7 +94,7 @@ describe("summarizeExportCompleteness", () => {
     ]);
 
     expect(result.truncatedSections.map((section) => section.section)).toEqual([
-      "nutritionLogs",
+      "weeklyReviews",
       "supplementLogs",
     ]);
   });

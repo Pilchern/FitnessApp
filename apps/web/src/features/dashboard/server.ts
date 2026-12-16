@@ -229,7 +229,6 @@ export async function getDashboardData(): Promise<DashboardData> {
   const readinessOptions: ReadinessOptions = {
     sleepTargetHours: SLEEP_TARGET_HOURS,
     trimpByDate: trimpByDate ?? undefined,
-    liftDates: loggedLifts.map((s) => s.sessionDate),
     kneeChecks: (settledOrNull(kneeChecksResult) ?? []).map(
       ({ date, ...check }) => ({ date, check }),
     ),

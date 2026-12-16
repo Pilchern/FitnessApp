@@ -8,6 +8,7 @@ import {
   mapBloodPressure,
   mapHealthAutoExport,
   mapWalkingDays,
+  summarizeHealthAutoExport,
   walkingDaysFromTests,
   walkingWindows,
   toIsoDateTime,
@@ -775,100 +776,6 @@ describe("mapHealthAutoExport Zone 2 and daylight", () => {
   });
 });
 
-describe("mapNutrition", () => {
-  it("sums hourly dietary points per date and converts kJ to kcal", () => {
-    const mapped = mapHealthAutoExport({
-      data: {
-        metrics: [
-          {
-            name: "dietary_energy",
-            units: "kJ",
-            data: [
-              { date: "2026-10-30 08:00:00 -0500", qty: 4184 },
-              { date: "2026-10-30 12:00:00 -0500", qty: 2092 },
-              { date: "2026-10-31 08:00:00 -0500", qty: 418.4 },
-            ],
-          },
-          {
-            name: "protein",
-            units: "g",
-            data: [
-              { date: "2026-10-30 08:00:00 -0500", qty: 50.5 },
-              { date: "2026-10-30 12:00:00 -0500", qty: 60 },
-            ],
-          },
-          {
-            name: "carbohydrates",
-            units: "g",
-            data: [{ date: "2026-10-30 12:00:00 -0500", qty: 120 }],
-          },
-          {
-            name: "total_fat",
-            units: "g",
-            data: [{ date: "2026-10-30 12:00:00 -0500", qty: 40 }],
-          },
-          {
-            name: "fiber",
-            units: "mg",
-            data: [{ date: "2026-10-30 12:00:00 -0500", qty: 15000 }],
-          },
-        ],
-      },
-    });
-
-    expect(mapped.nutrition).toEqual([
-      {
-        date: "2026-10-30",
-        calories: 1500,
-        protein_g: 110.5,
-        carbs_g: 120,
-        fat_g: 40,
-        fiber_g: 15,
-      },
-      { date: "2026-10-31", calories: 100 },
-    ]);
-    // Dietary metrics feed nothing else.
-    expect(mapped.dailyMetrics).toEqual([]);
-    expect(mapped.sleep).toEqual([]);
-  });
-
-  it("returns no nutrition when the export has no dietary metrics", () => {
-    const mapped = mapHealthAutoExport({
-      data: {
-        metrics: [
-          {
-            name: "step_count",
-            units: "count",
-            data: [{ date: "2026-10-30 00:00:00 -0500", qty: 9000 }],
-          },
-        ],
-      },
-    });
-    expect(mapped.nutrition).toEqual([]);
-    expect(mapped.dailyMetrics).toEqual([{ date: "2026-10-30", steps: 9000 }]);
-  });
-
-  it("keeps kcal as is and drops points in an unknown unit", () => {
-    const mapped = mapHealthAutoExport({
-      data: {
-        metrics: [
-          {
-            name: "dietary_energy",
-            units: "kcal",
-            data: [{ date: "2026-10-30", qty: 2400 }],
-          },
-          {
-            name: "protein",
-            units: "cups",
-            data: [{ date: "2026-10-30", qty: 3 }],
-          },
-        ],
-      },
-    });
-    expect(mapped.nutrition).toEqual([{ date: "2026-10-30", calories: 2400 }]);
-  });
-});
-
 describe("walking", () => {
   const day = (d: number) => `2026-11-0${d} 08:00:00 -0600`;
 
@@ -1162,7 +1069,7 @@ describe("mapBloodPressure", () => {
   });
 });
 
-describe("the 19 metric names the Fitness Metrics automation sends", () => {
+describe("the metric names the Fitness Metrics automation sends", () => {
   // Synthetic, one metric per request, in Health Auto Export's v2 shape.
   const day = "2026-12-14 00:00:00 -0600";
   const at = (hh: string) => `2026-12-14 ${hh}:00:00 -0600`;
@@ -1244,21 +1151,6 @@ describe("the 19 metric names the Fitness Metrics automation sends", () => {
       data: [{ date: at("05"), qty: 35.1 }],
       lands: (o) => o.sleep[0]?.sleep_wrist_temp_c,
     },
-    ...(
-      [
-        ["dietary_energy", "kcal", 2400, "calories"],
-        ["protein", "g", 180, "protein_g"],
-        ["carbohydrates", "g", 250, "carbs_g"],
-        ["total_fat", "g", 70, "fat_g"],
-        ["fiber", "g", 35, "fiber_g"],
-      ] as const
-    ).map(([name, units, qty, field]) => ({
-      name,
-      units,
-      data: [{ date: day, qty }],
-      lands: (o: ReturnType<typeof mapHealthAutoExport>) =>
-        o.nutrition[0]?.[field],
-    })),
     {
       name: "walking_speed",
       units: "km/hr",
@@ -1279,8 +1171,30 @@ describe("the 19 metric names the Fitness Metrics automation sends", () => {
     },
   ];
 
-  it("covers all 19", () => {
-    expect(cases).toHaveLength(19);
+  it("covers the 14 read metrics", () => {
+    expect(cases).toHaveLength(14);
+  });
+
+  it("lists each read metric as read, and dietary metrics as ignored", () => {
+    const summary = summarizeHealthAutoExport({
+      data: {
+        metrics: [
+          ...cases.map(({ name, units, data }) => ({ name, units, data })),
+          {
+            name: "dietary_energy",
+            units: "kcal",
+            data: [{ date: day, qty: 1 }],
+          },
+          { name: "protein", units: "g", data: [{ date: day, qty: 1 }] },
+        ],
+      },
+    });
+    expect(Object.keys(summary.metrics)).toHaveLength(16);
+    expect(summary.ignoredMetrics).toEqual(["dietary_energy", "protein"]);
+    expect(summary.metrics.time_in_daylight).toEqual({
+      units: "min",
+      points: 2,
+    });
   });
 
   it.each(cases)("$name is read", ({ name, units, data, lands }) => {
@@ -1500,5 +1414,34 @@ describe("heartRateAfter", () => {
     expect(heartRateAfter(series, ms("2026-12-15T22:03:00Z"))).toBe(130);
     expect(heartRateAfter(series, ms("2026-12-15T22:05:00Z"))).toBeNull();
     expect(heartRateAfter(undefined, ms("2026-12-15T22:01:00Z"))).toBeNull();
+  });
+});
+
+describe("summarizeHealthAutoExport workouts", () => {
+  it("counts each workout's series points without values", () => {
+    const summary = summarizeHealthAutoExport({
+      data: {
+        workouts: [
+          {
+            name: "Indoor Cycling",
+            start: "2026-12-15 17:00:00 -0600",
+            heartRateData: [{ date: "2026-12-15 17:00:00 -0600", Avg: 120 }],
+            cyclingPower: [
+              { date: "2026-12-15 17:00:00 -0600", qty: 100 },
+              { date: "2026-12-15 17:00:01 -0600", qty: 110 },
+            ],
+          },
+        ],
+      },
+    });
+    expect(summary.workouts).toEqual([
+      {
+        name: "Indoor Cycling",
+        date: "2026-12-15",
+        heartRate: 1,
+        power: 2,
+        cadence: 0,
+      },
+    ]);
   });
 });
