@@ -9,6 +9,7 @@ import {
   createCardioSeriesRepository,
   createOvernightMetricsService,
   recordAppleHealthWebhookRejection,
+  takeHealthAutoExportUpload,
 } from "@/lib/server/integrations";
 import { hasAppleHealthServerEnv } from "@/lib/server/env";
 import {
@@ -40,6 +41,13 @@ import {
   verifyAppleHealthRequest,
   verifyBearerHeaders,
 } from "../verify-request";
+import {
+  HAE_MAX_UPLOAD_BYTES,
+  HAE_RELAY_CHECK_HEADER,
+  HAE_RELAY_UPLOAD_HEADER,
+  HAE_UPLOAD_BUCKET,
+  isOwnUploadPath,
+} from "../relay-upload";
 import {
   mapHealthAutoExport,
   RIDE_PATTERN,
@@ -249,10 +257,45 @@ export async function POST(request: NextRequest) {
   if (bearer && !bearer.ok) {
     return reject(request, null, bearer.status, { error: bearer.error });
   }
-  const bounded = await readBoundedWebhookBody(
-    request,
-    bearer ? HAE_MAX_BODY_BYTES : undefined,
-  );
+  // The relay (supabase/functions/hae-relay, see ../relay-upload.ts) asks
+  // first whether the headers pass, then sends a large body as a Storage path.
+  if (request.headers.get(HAE_RELAY_CHECK_HEADER) === "check") {
+    return bearer
+      ? NextResponse.json({ ok: true })
+      : reject(request, null, 401, { error: "Missing Authorization." });
+  }
+  const uploadPath = request.headers.get(HAE_RELAY_UPLOAD_HEADER);
+  if (uploadPath != null && !bearer) {
+    return reject(request, null, 401, { error: "Missing Authorization." });
+  }
+  if (
+    bearer &&
+    uploadPath != null &&
+    !isOwnUploadPath(bearer.userId, uploadPath)
+  ) {
+    return reject(request, bearer.userId, 400, {
+      error: "invalid_upload_path",
+    });
+  }
+  const bounded =
+    bearer && uploadPath != null
+      ? await takeHealthAutoExportUpload(
+          HAE_UPLOAD_BUCKET,
+          uploadPath,
+          HAE_MAX_UPLOAD_BYTES,
+        ).then((r) =>
+          r.ok
+            ? r
+            : {
+                ...r,
+                limit: r.status === 413 ? ("body_bytes" as const) : undefined,
+                maxBytes: r.status === 413 ? HAE_MAX_UPLOAD_BYTES : undefined,
+              },
+        )
+      : await readBoundedWebhookBody(
+          request,
+          bearer ? HAE_MAX_BODY_BYTES : undefined,
+        );
   if (!bounded.ok) {
     return reject(request, bearer?.userId ?? null, bounded.status, {
       error: bounded.error,

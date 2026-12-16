@@ -148,6 +148,44 @@ export async function recordAppleHealthWebhookRejection(
   }
 }
 
+/**
+ * Reads a Health Auto Export body the relay parked in Storage, then deletes
+ * it (read once). The caller has checked the path is in the user's folder.
+ */
+export async function takeHealthAutoExportUpload(
+  bucket: string,
+  path: string,
+  maxBytes: number,
+): Promise<
+  | { ok: true; rawBody: string }
+  | { ok: false; status: number; error: string; receivedBytes?: number }
+> {
+  const storage = createSupabaseAdminClient().storage.from(bucket);
+  try {
+    const { data, error } = await storage.download(path);
+    if (error || !data) {
+      return { ok: false, status: 400, error: "upload_not_found" };
+    }
+    if (data.size > maxBytes) {
+      return {
+        ok: false,
+        status: 413,
+        error: "Request body is too large.",
+        receivedBytes: data.size,
+      };
+    }
+    return { ok: true, rawBody: await data.text() };
+  } finally {
+    const { error } = await storage.remove([path]);
+    if (error) {
+      console.error(
+        "Removing a relayed Health Auto Export upload failed",
+        error,
+      );
+    }
+  }
+}
+
 export function createAppleHealthDailyMetricsOrchestrator() {
   if (!hasAppleHealthServerEnv()) {
     throw new Error(
