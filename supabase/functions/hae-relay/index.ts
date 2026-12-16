@@ -51,6 +51,9 @@ function serviceKey(): string | undefined {
 }
 
 Deno.serve(async (req) => {
+  // Read the whole body before answering anything: the edge runtime stalls a
+  // response sent while a large request body is still unread.
+  const body = new Uint8Array(await req.arrayBuffer());
   if (req.method !== "POST") {
     return json(405, { ok: false, error: "POST only." });
   }
@@ -62,25 +65,6 @@ Deno.serve(async (req) => {
       error: "Missing Authorization or X-User-Id.",
     });
   }
-  const forward = { authorization, "x-user-id": userId };
-
-  const check = await fetch(APP_URL, {
-    method: "POST",
-    headers: { ...forward, "x-hae-relay": "check" },
-  });
-  if (!check.ok) return passThrough(check);
-
-  const declared = Number(req.headers.get("content-length") ?? 0);
-  if (declared > MAX_BYTES) {
-    return json(413, {
-      ok: false,
-      error: "Request body is too large.",
-      limit: "body_bytes",
-      maxBytes: MAX_BYTES,
-      receivedBytes: declared,
-    });
-  }
-  const body = new Uint8Array(await req.arrayBuffer());
   if (body.byteLength > MAX_BYTES) {
     return json(413, {
       ok: false,
@@ -90,6 +74,13 @@ Deno.serve(async (req) => {
       receivedBytes: body.byteLength,
     });
   }
+  const forward = { authorization, "x-user-id": userId };
+
+  const check = await fetch(APP_URL, {
+    method: "POST",
+    headers: { ...forward, "x-hae-relay": "check" },
+  });
+  if (!check.ok) return passThrough(check);
 
   if (body.byteLength <= DIRECT_MAX_BYTES) {
     return passThrough(
