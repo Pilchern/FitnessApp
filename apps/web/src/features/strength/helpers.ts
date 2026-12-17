@@ -460,6 +460,48 @@ export function selectSetsToSave<T extends { done?: boolean }>(sets: T[]) {
   return sets.some((set) => set.done) ? sets.filter((set) => set.done) : sets;
 }
 
+/**
+ * The set an exercise's RIR box speaks for (v2.29): the first set not yet
+ * ticked, else the last set. Index into `sets`; null for an empty group.
+ */
+export function rirSetIndex<T extends { done?: boolean }>(
+  sets: T[],
+  indexes: number[],
+): number | null {
+  const open = indexes.find((i) => !sets[i]?.done);
+  if (open != null) return open;
+  return indexes.length > 0 ? (indexes[indexes.length - 1] ?? null) : null;
+}
+
+/**
+ * Typing RIR fills the exercise's sets not yet ticked, so a set already
+ * logged keeps its own RIR and the last sets can be logged lower (v2.29).
+ * With every set ticked it changes only the last one.
+ */
+export function applyGroupRir<T extends { done?: boolean; rir: string }>(
+  sets: T[],
+  indexes: number[],
+  rir: string,
+): T[] {
+  const open = indexes.filter((i) => !sets[i]?.done);
+  const last = indexes[indexes.length - 1];
+  const targets = open.length > 0 ? open : last != null ? [last] : [];
+  return sets.map((set, i) => (targets.includes(i) ? { ...set, rir } : set));
+}
+
+/**
+ * A program session saved with planned sets left unticked was not completed
+ * as planned, whatever the checkbox says (v2.29). Only a program session
+ * where something was ticked is judged; manual logging keeps the checkbox.
+ */
+export function plannedSetsSkipped<
+  T extends { done?: boolean; exerciseName: string },
+>(sets: T[], programSessionId: string | null | undefined): boolean {
+  if (!programSessionId) return false;
+  const named = sets.filter((s) => s.exerciseName.trim());
+  return named.some((s) => s.done) && named.some((s) => !s.done);
+}
+
 /** Renumbers sets 1..n within each consecutive exercise group. */
 export function renumberSets<
   T extends { exerciseName: string; setNumber: number },
