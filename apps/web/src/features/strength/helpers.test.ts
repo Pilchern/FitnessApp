@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyGroupRir,
   buildLastByExercise,
   draftWasSaved,
   formatDuration,
@@ -8,6 +9,7 @@ import {
   groupSetsByExercise,
   isTimedSet,
   parseStrengthDraft,
+  plannedSetsSkipped,
   planExerciseSets,
   programLinkOnEdit,
   readyToAddLoad,
@@ -15,6 +17,7 @@ import {
   renumberSets,
   repRangeTop,
   rirMissing,
+  rirSetIndex,
   selectSetsToSave,
   shiftIsoDate,
   showsTimedWeight,
@@ -612,5 +615,68 @@ describe("remaining sets from a program plan (edit mode)", () => {
       [...logged("Barbell Bench Press", 3), ...logged("Farmer Carry", 4)],
     );
     expect(r).toEqual([]);
+  });
+});
+
+describe("per-set RIR (v2.29)", () => {
+  const sets = [
+    { exerciseName: "Bench", rir: "2", done: true },
+    { exerciseName: "Bench", rir: "2", done: false },
+    { exerciseName: "Bench", rir: "2", done: false },
+    { exerciseName: "Row", rir: "", done: false },
+  ];
+  const bench = [0, 1, 2];
+
+  it("fills only the sets not yet ticked", () => {
+    const next = applyGroupRir(sets, bench, "1");
+    expect(next.map((s) => s.rir)).toEqual(["2", "1", "1", ""]);
+  });
+
+  it("changes only the last set once every set is ticked", () => {
+    const allDone = sets.map((s, i) => (i < 3 ? { ...s, done: true } : s));
+    const next = applyGroupRir(allDone, bench, "0");
+    expect(next.map((s) => s.rir)).toEqual(["2", "2", "0", ""]);
+  });
+
+  it("points the box at the first open set, else the last", () => {
+    expect(rirSetIndex(sets, bench)).toBe(1);
+    expect(
+      rirSetIndex(
+        sets.map((s) => ({ ...s, done: true })),
+        bench,
+      ),
+    ).toBe(2);
+    expect(rirSetIndex(sets, [])).toBeNull();
+  });
+});
+
+describe("plannedSetsSkipped (v2.29)", () => {
+  const sets = [
+    { exerciseName: "Bench", done: true },
+    { exerciseName: "Row", done: false },
+    { exerciseName: " ", done: false },
+  ];
+
+  it("is true for a program session saved with sets left unticked", () => {
+    expect(plannedSetsSkipped(sets, "plan-1")).toBe(true);
+  });
+
+  it("is false when every named set was ticked", () => {
+    expect(
+      plannedSetsSkipped(
+        sets.map((s) => ({ ...s, done: s.exerciseName.trim() !== "" })),
+        "plan-1",
+      ),
+    ).toBe(false);
+  });
+
+  it("ignores manual sessions and sessions with nothing ticked", () => {
+    expect(plannedSetsSkipped(sets, null)).toBe(false);
+    expect(
+      plannedSetsSkipped(
+        sets.map((s) => ({ ...s, done: false })),
+        "plan-1",
+      ),
+    ).toBe(false);
   });
 });

@@ -35,6 +35,9 @@ import {
   renumberSets,
   rirMissing,
   selectSetsToSave,
+  applyGroupRir,
+  plannedSetsSkipped,
+  rirSetIndex,
   setLabel,
   startingDuration,
   startingWeight,
@@ -579,9 +582,7 @@ export function StrengthQuickForm({
     if (rir.trim() !== "") setRirError(null);
     setValues((current) => ({
       ...current,
-      sets: current.sets.map((set, i) =>
-        indexes.includes(i) ? { ...set, rir } : set,
-      ),
+      sets: applyGroupRir(current.sets, indexes, rir),
     }));
   }
 
@@ -751,7 +752,15 @@ export function StrengthQuickForm({
         <input
           type="hidden"
           name="completedAsPlanned"
-          value={values.completedAsPlanned ? "true" : "false"}
+          value={
+            values.completedAsPlanned &&
+            !(
+              mode === "create" &&
+              plannedSetsSkipped(values.sets, values.programSessionId)
+            )
+              ? "true"
+              : "false"
+          }
         />
         <input type="hidden" name="notes" value={values.notes} />
         {values.programSessionId ? (
@@ -777,6 +786,8 @@ export function StrengthQuickForm({
           const addLoad =
             !timed && readyToAddLoad(last?.sets, repTops[group.key]);
           const timedWeight = timed && showsTimedWeight(first);
+          const rirSet =
+            values.sets[rirSetIndex(values.sets, group.indexes) ?? -1] ?? first;
           const groupDone = group.indexes.filter(
             (i) => values.sets[i]?.done,
           ).length;
@@ -1017,7 +1028,7 @@ export function StrengthQuickForm({
                       RIR
                       <input
                         className={`h-10 w-14 rounded-xl border bg-white text-center text-base text-ink ${
-                          rirError && rirMissing(first, restMeta[group.key])
+                          rirError && rirMissing(rirSet, restMeta[group.key])
                             ? "border-ember"
                             : "border-ink/10"
                         }`}
@@ -1025,10 +1036,10 @@ export function StrengthQuickForm({
                         placeholder="–"
                         aria-invalid={
                           rirError != null &&
-                          rirMissing(first, restMeta[group.key])
+                          rirMissing(rirSet, restMeta[group.key])
                         }
                         aria-label={`Reps in reserve for ${group.name}`}
-                        value={first.rir}
+                        value={rirSet.rir}
                         onChange={(event) =>
                           setRirForGroup(group.indexes, event.target.value)
                         }

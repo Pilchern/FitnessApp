@@ -332,3 +332,13 @@ Owner unlock: Nick answered a 48-question review one at a time and approved the 
 - Blood pressure: logged in Apple Health from the week of 12/21; the app ingests new readings (7-day average, AM/PM, flag at 130/80+). Old BP tracker stays as an archive.
 - Longevity tests added to the battery: single-leg balance eyes closed (L/R) and max dead hang; sit-to-rise once kneeling is cleared.
 
+## 20. Lift efficiency (program v2.29, 2026-12-17) [owner unlock, in session]
+
+Lift days ran a median 92 min in Block 2 against a 60-min goal. v2.29 cuts time, not left-leg work. Block 3 rows only; later blocks wait for the 2027-01-18 review.
+- Lift days: target 60 min, hard stop 65 (was 85/90).
+- Rest floors: squat, bench, front squat, chin-up 150 s; close-grip bench, row, RDL 120 s; step-up and hip thrust 90 s. Isolation work rests about 60 s.
+- Core and light work go inside heavy-lift rests: Mon side plank (squat), dead bug (bench); Wed Copenhagen with the farmer carry; Fri plank pull-through (front squat), posting drill (close-grip bench). Woodchop and Friday triceps removed.
+- Sets: bench and row 4 -> 3; Mon triceps 4 -> 3; DB and hammer curls 4 -> 2 at RIR 1; rear delt fly, hip thrust, carry, Fri lateral raise 3 -> 2.
+- Left leg unchanged: leg extension L 5 / R 3 (was 5/4), Fri leg curl L 4 / R 2 (was 4/3), Fri calf L 4 / R 2 (was 4/3).
+- Per-leg work alternates left and right, the other leg's set is the rest, left first and last. One station per block; stage the next load during the last rest.
+
