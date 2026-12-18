@@ -306,6 +306,46 @@ describe("set-time calibration (v2.26)", () => {
     ).toBeNull();
   });
 
+  it("counts a lift split over two days by its sittings, without the breaks", () => {
+    const at = (iso: string, plusSeconds: number) =>
+      new Date(Date.parse(iso) + plusSeconds * 1000).toISOString();
+    const split = (date: string) => ({
+      sessionDate: date,
+      sets: [
+        // Evening: 11 sets 100 s apart (1,000 s), a 15-min break, 5 more.
+        ...Array.from({ length: 11 }, (_, i) => ({
+          exerciseName: "Squat",
+          isWarmup: false,
+          completedAt: at(`${date}T23:00:00Z`, i * 100),
+        })),
+        ...Array.from({ length: 5 }, (_, i) => ({
+          exerciseName: "Squat",
+          isWarmup: false,
+          completedAt: at(`${date}T23:00:00Z`, 1000 + 900 + i * 100),
+        })),
+        // Next morning: 10 sets 100 s apart.
+        ...Array.from({ length: 10 }, (_, i) => ({
+          exerciseName: "Squat",
+          isWarmup: false,
+          completedAt: at(`${date}T23:00:00Z`, 15 * 3600 + i * 100),
+        })),
+        // Two sets stamped together by a later edit: no time, no rows.
+        ...Array.from({ length: 2 }, () => ({
+          exerciseName: "Squat",
+          isWarmup: false,
+          completedAt: at(`${date}T23:00:00Z`, 40 * 3600),
+        })),
+      ],
+    });
+    const cal = calibrateSetTimes(
+      ["2026-11-20", "2026-11-23", "2026-11-25", "2026-11-27"].map(split),
+      kindOf,
+      "2026-12-01",
+    );
+    expect(cal?.sessions).toBe(4);
+    expect(cal?.liftSetSeconds).toBe(100);
+  });
+
   it("estimates from set rows and warns past the target", () => {
     const item = (over: Partial<BudgetItem>): BudgetItem => ({
       name: "x",

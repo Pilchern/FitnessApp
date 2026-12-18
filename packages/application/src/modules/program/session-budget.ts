@@ -205,8 +205,10 @@ export type SetTimeCalibration = {
 
 /** Ticks this close together are one tap (left and right ticked at once). */
 const SAME_TAP_SECONDS = 5;
-/** Gaps longer than this are a pause, not a set. */
+/** Gaps longer than this are a pause, not a set: a new sitting starts. */
 const PAUSE_SECONDS = 10 * 60;
+/** A sitting shorter than this is sets stamped together by a later edit. */
+const MIN_SITTING_SECONDS = 60;
 
 type CalibrationSet = {
   exerciseName: string;
@@ -227,11 +229,12 @@ function median(values: number[]): number | null {
 
 /**
  * Fits seconds per lift row and per plyo row from the logged lifts in the
- * last `timeCalibrationDays` days. A session counts when at least 10 working
- * sets carry tick times that look live: at least half the ticks distinct
- * (not stamped all at once by a later edit) and 15 minutes to 3 hours from
- * the first tick to the last. The fit uses that whole span, pauses
- * included; the medians (report only) leave out gaps over 10 minutes. Null with fewer than
+ * last `timeCalibrationDays` days. Ticks split into sittings at gaps over
+ * 10 minutes, so a lift finished the next morning still counts and a break
+ * is not lifting time. A sitting whose ticks all land within a minute (sets
+ * stamped together by a later edit) adds nothing. A session counts when at
+ * least 10 working sets carry tick times, at least half of them distinct,
+ * and its sittings add up to 15 minutes to 3 hours. Null with fewer than
  * `timeCalibrationMinSessions` clean sessions; the Settings budget is used
  * then.
  */
@@ -266,22 +269,34 @@ export function calibrateSetTimes(
     if (ticked.length < 10) continue;
     let distinct = 1;
     const sessionGaps: { kind: SetKind; gap: number }[] = [];
+    const sittings: (typeof ticked)[] = [[ticked[0]!]];
     for (let i = 1; i < ticked.length; i += 1) {
       const gap = ticked[i]!.at - ticked[i - 1]!.at;
       if (gap > SAME_TAP_SECONDS) distinct += 1;
-      if (gap > SAME_TAP_SECONDS && gap <= PAUSE_SECONDS) {
+      if (gap > PAUSE_SECONDS) {
+        sittings.push([ticked[i]!]);
+        continue;
+      }
+      sittings[sittings.length - 1]!.push(ticked[i]!);
+      if (gap > SAME_TAP_SECONDS) {
         sessionGaps.push({ kind: ticked[i]!.kind, gap });
       }
     }
-    // First to last tick, pauses included: they happen in real sessions.
-    // Ticks stamped by a later edit spread over hours or days: skip.
-    const span = ticked[ticked.length - 1]!.at - ticked[0]!.at;
-    if (distinct / ticked.length < 0.5 || span > 180 * 60) continue;
-    if (span < 15 * 60) continue;
+    if (distinct / ticked.length < 0.5) continue;
+    let span = 0;
+    let lift = 0;
+    let plyo = 0;
+    for (const sitting of sittings) {
+      const seconds = sitting[sitting.length - 1]!.at - sitting[0]!.at;
+      if (seconds < MIN_SITTING_SECONDS) continue;
+      const plyoRows = sitting.filter((t) => t.kind === "plyo").length;
+      span += seconds;
+      plyo += plyoRows;
+      // A sitting's span starts at its first tick: that set is not in it.
+      lift += Math.max(0, sitting.length - plyoRows - 1);
+    }
+    if (span < 15 * 60 || span > 180 * 60) continue;
     for (const g of sessionGaps) gaps[g.kind].push(g.gap);
-    const plyo = ticked.filter((t) => t.kind === "plyo").length;
-    // The span runs from the first tick, so the first set is not in it.
-    const lift = Math.max(0, ticked.length - plyo - 1);
     rows.push({ lift, plyo, seconds: span });
   }
   if (rows.length < Math.max(1, settings.timeCalibrationMinSessions)) {
