@@ -342,3 +342,9 @@ Lift days ran a median 92 min in Block 2 against a 60-min goal. v2.29 cuts time,
 - Left leg unchanged: leg extension L 5 / R 3 (was 5/4), Fri leg curl L 4 / R 2 (was 4/3), Fri calf L 4 / R 2 (was 4/3).
 - Per-leg work alternates left and right, the other leg's set is the rest, left first and last. One station per block; stage the next load during the last rest.
 
+## 21. Slant board (program v2.30, 2026-12-18) [owner unlock, in session]
+
+Owner bought a slant board and asked for it to be worked in where it makes sense.
+- Warm-up step 2: ankle rocks standing toes-up on the board, knees forward over the toes. Same 1 min; nothing else in the warm-up or lifts changes.
+- Not added: the heel-elevated goblet squat (its rows ended with Block 1, week 12); heels-up back or front squats (changes the main lifts and breaks comparison with tests).
+- Waiting on PT: decline (Spanish) squat or decline step-down on the board. Both load the patellar tendon, which morning pain below the kneecap tracks. Ask at the next visit; if cleared, add at a test-week review.
