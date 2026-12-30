@@ -452,6 +452,92 @@ export function buildLiftLoggerPlan(input: BuildLiftPlanInput): LoggerPlan {
   };
 }
 
+/**
+ * An accessory session logged set by set (arms + shoulders): upper-body rep
+ * work only, so it needs no knee check. Leg blocks, mobs and drills keep
+ * the one-tap check-off.
+ */
+export function isLoggableBlock(session: {
+  sessionType: string;
+  exercises: { blockPart: string; measure: string }[];
+}): boolean {
+  return (
+    session.sessionType === "accessory" &&
+    session.exercises.length > 0 &&
+    session.exercises.every(
+      (e) => e.blockPart === "upper" && e.measure === "reps",
+    )
+  );
+}
+
+/**
+ * Block history as the progression engine should read it. The last round
+ * goes to failure with a lighter drop set by design, so drop sets are left
+ * out and that round's RIR reads as the target; otherwise neither could
+ * ever earn an increase.
+ */
+export function blockProgressionSets(
+  sets: ExerciseHistory["sets"],
+  rirTarget: number | null,
+): ExerciseHistory["sets"] {
+  const working = sets.filter((s) => !s.isWarmup);
+  const top = topWorkingLoad(working);
+  const rounds = working.filter((s) => (s.weight ?? 0) >= top);
+  return rounds.map((s, i) =>
+    i > 0 &&
+    i === rounds.length - 1 &&
+    rirTarget != null &&
+    s.rir != null &&
+    s.rir < rirTarget
+      ? { ...s, rir: rirTarget }
+      : s,
+  );
+}
+
+/**
+ * The logger plan for a loggable block. `sessions` are past logs of blocks
+ * only: the same exercise done for other sets and reps in a lift does not
+ * set the load here.
+ */
+export function buildBlockLoggerPlan(input: {
+  program: TrainingProgram;
+  planned: PlannedSession;
+  info: ProgramWeekInfo;
+  sessions: Pick<StrengthSession, "sessionDate" | "sets">[];
+  sleepAverageHours?: number | null;
+  today?: string;
+  settings?: ProgramSettings;
+}): LoggerPlan {
+  const history = lastSetsByExercise(input.sessions);
+  for (const p of input.planned.exercises) {
+    const key = programExerciseKey(p.name);
+    const entry = history[key];
+    if (entry) {
+      history[key] = {
+        ...entry,
+        sets: blockProgressionSets(entry.sets, p.scheme.rirTarget),
+      };
+    }
+  }
+  const plan = buildLiftLoggerPlan({
+    program: input.program,
+    planned: input.planned,
+    info: input.info,
+    // Upper body only: the knee check does not gate it.
+    readiness: "normal",
+    history,
+    upper: null,
+    sleepAverageHours: input.sleepAverageHours ?? null,
+    today: input.today,
+    settings: input.settings,
+  });
+  const { structure, notes } = input.planned.session;
+  return {
+    ...plan,
+    notes: [structure, notes].filter(Boolean).join("\n\n"),
+  };
+}
+
 /** Program rows' rest rules by exercise key; other rows keep the manual timer. */
 export type RestMeta = Record<string, BudgetItem>;
 

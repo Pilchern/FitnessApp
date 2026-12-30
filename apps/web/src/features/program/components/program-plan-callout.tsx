@@ -22,7 +22,38 @@ export function ProgramPlanCallout({
   programPlan,
   onStart,
 }: ProgramPlanCalloutProps) {
-  const { today, plan, makeUp } = programPlan;
+  const { today, plan, makeUp, block } = programPlan;
+
+  // An arms block: no knee check, no warm-up, just the sets.
+  if (block && plan) {
+    return (
+      <section className="space-y-3 rounded-[1.75rem] border border-pine/30 bg-pine/5 p-4 shadow-panel sm:p-6">
+        <div>
+          <ProgramHeaderLine today={today} compact />
+          <h2 className="mt-1 font-display text-2xl text-ink">{block.name}</h2>
+          <p className="text-sm text-ink/65">
+            {block.date === today.today
+              ? "Today."
+              : `From ${formatShortDate(block.date)}. Logging it marks that day done.`}{" "}
+            <Link href="/strength" className="font-semibold text-pine">
+              Cancel
+            </Link>
+          </p>
+        </div>
+        <p className="text-sm text-ink/70">
+          {plan.exercises.map((ex) => ex.exerciseName).join(" · ")}
+        </p>
+        <button
+          type="button"
+          onClick={() => onStart(plan)}
+          className="inline-flex h-12 w-full items-center justify-center rounded-full bg-pine px-5 text-sm font-semibold text-white transition hover:bg-pine/90 sm:w-auto"
+        >
+          Start workout
+        </button>
+      </section>
+    );
+  }
+
   // A make-up loads a missed lift from earlier this week; otherwise today's.
   const lift = makeUp
     ? today.week

@@ -75,8 +75,12 @@ export type ProgramSessionView = {
   completion: SessionCompletion;
   /** No log of its own (PT HEP, core, mobs, walk-jog...): marked done with a tap. */
   checkable: boolean;
-  /** Tapped done for this date (or, for walk-jog, a run logged). */
+  /** Tapped done for this date (or a walk-jog run or block sets logged). */
   checkedOff: boolean;
+  /** Arms block: opens the set logger, today or a day already past this week. */
+  logHref: string | null;
+  /** Arms block: the strength session its sets were logged in. */
+  blockLogId: string | null;
   /** Done by a lift logged on this later date (a make-up). */
   madeUpOn: string | null;
   /** A ride make-up set for this date with no ride yet: the date. */
@@ -214,6 +218,8 @@ export type StrengthProgramPlan = {
   sessionId: string;
   /** Making up a missed lift: its scheduled date and name; null for today's lift. */
   makeUp: { date: string; name: string; warning: string | null } | null;
+  /** Logging an arms block instead of a lift: its scheduled date and name. */
+  block?: { date: string; name: string } | null;
   /** Null until the knee check is in, or when today has no lift. */
   plan: LoggerPlan | null;
 };

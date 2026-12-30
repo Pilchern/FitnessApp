@@ -1,6 +1,7 @@
 import "server-only";
 
 import {
+  isLoggableBlock,
   ACL_RSI_EVERY_DAYS,
   aclRsiDue,
   addDays,
@@ -107,14 +108,20 @@ async function loadActivity(
       .map((h) => h.id),
   );
   // Linked lifts count once per program session, the rest once per day.
+  // Arms blocks are logged set by set but never count as a lift.
+  const blockIds = new Set(
+    program.sessions.filter(isLoggableBlock).map((s) => s.id),
+  );
   const { liftDates, linkedLifts } = splitLoggedLifts(
     sessions.filter((s) => s.sets.length > 0),
     new Set(program.sessions.map((s) => s.id)),
+    blockIds,
   );
   return {
     sessions,
     liftDates,
     linkedLifts,
+    blockIds,
     // A ride on a make-up day counts for the missed day it stands in for.
     rideDates: applyRideMakeUps(
       new Set(
@@ -510,7 +517,11 @@ export async function getWeeklyReviewData(
     rides: activity.rides,
     liftDates: new Set(
       activity.sessions
-        .filter((s) => s.sets.length > 0)
+        .filter(
+          (s) =>
+            s.sets.length > 0 &&
+            !(s.programSessionId && activity.blockIds.has(s.programSessionId)),
+        )
         .map((s) => s.sessionDate),
     ),
     stepsByDate: new Map(

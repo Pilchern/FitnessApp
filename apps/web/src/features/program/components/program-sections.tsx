@@ -135,6 +135,14 @@ export function ProgramWeekView({
                         </span>
                       ) : null}
                     </span>
+                    {!c && s.logHref && !s.checkedOff && !s.outcome ? (
+                      <Link
+                        href={s.logHref}
+                        className="shrink-0 text-xs font-semibold text-pine"
+                      >
+                        Log sets
+                      </Link>
+                    ) : null}
                     {s.visible && !c && s.checkable && s.checkedOff ? (
                       <span className="shrink-0 text-xs text-pine">✓ Done</span>
                     ) : null}

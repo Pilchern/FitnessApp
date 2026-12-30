@@ -91,7 +91,10 @@ export function StrengthPageClient({
       ) : null}
 
       {/* Mid-workout on a program lift: giving way, locking or sharp pain. */}
-      {programPlan && mode === "create" && planRequest != null ? (
+      {programPlan &&
+      !programPlan.block &&
+      mode === "create" &&
+      planRequest != null ? (
         <div className="flex justify-end">
           <RedFlagControl
             sessionId={programPlan.sessionId}

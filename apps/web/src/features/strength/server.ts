@@ -39,6 +39,7 @@ async function zonedToday(userId: string) {
 export async function getStrengthPageData(
   editSessionId?: string,
   makeUp?: { sessionId: string; date: string } | null,
+  block?: { sessionId: string; date: string } | null,
 ): Promise<StrengthPageData> {
   const user = await requireCurrentUser();
   const { strengthService, trainingTemplateService, exerciseOverrideService } =
@@ -64,7 +65,7 @@ export async function getStrengthPageData(
   let editPlan = null;
   if (!editSessionId) {
     try {
-      programPlan = await getStrengthProgramPlan(sessions, makeUp);
+      programPlan = await getStrengthProgramPlan(sessions, makeUp, block);
     } catch (error) {
       console.error("Program plan failed to load", error);
     }

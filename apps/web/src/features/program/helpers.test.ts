@@ -186,6 +186,20 @@ describe("sessionCompletion with program links (B-10)", () => {
     expect(split.liftIdByDate.get("2026-10-19")).toBe("a");
   });
 
+  it("keeps a logged arms block out of the lift counts", () => {
+    const split = splitLoggedLifts(
+      [{ id: "a", sessionDate: "2026-10-21", programSessionId: "arms" }],
+      new Set([...known, "arms"]),
+      new Set(["arms"]),
+    );
+    expect(split.linkedLifts).toEqual([]);
+    expect([...split.liftDates]).toEqual([]);
+    // Scheduled Tuesday, logged Wednesday: Tuesday's block is done.
+    expect(linkedLiftFor(split.linkedBlocks, "arms", "2026-10-20")?.id).toBe(
+      "a",
+    );
+  });
+
   it("an explicit skip still wins over a linked lift", () => {
     expect(
       sessionCompletion({
