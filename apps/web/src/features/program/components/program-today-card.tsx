@@ -224,6 +224,13 @@ export function ProgramSessionList({
                     ✓ Done
                   </span>
                 )
+              ) : s.blockLogId ? (
+                <Link
+                  href={`/strength/${s.blockLogId}`}
+                  className="inline-flex h-11 items-center rounded-full bg-pine/10 px-4 text-xs font-semibold text-pine"
+                >
+                  ✓ Done · View
+                </Link>
               ) : s.checkable && s.checkedOff ? (
                 controls ? (
                   <CheckOffControl sessionId={s.id} date={date} checked />
@@ -234,6 +241,14 @@ export function ProgramSessionList({
                 )
               ) : controls && s.visible && s.type !== "rest" ? (
                 <span className="inline-flex flex-wrap items-center">
+                  {s.logHref && !s.outcome ? (
+                    <Link
+                      href={s.logHref}
+                      className="mr-2 inline-flex h-11 items-center rounded-full bg-pine px-5 text-sm font-semibold text-white"
+                    >
+                      Start
+                    </Link>
+                  ) : null}
                   {s.checkable && !s.outcome ? (
                     <span className="mr-2">
                       <CheckOffControl

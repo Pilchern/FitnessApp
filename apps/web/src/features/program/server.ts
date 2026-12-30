@@ -9,6 +9,8 @@ import {
   runMinutesBetween,
   buildDayPlan,
   buildLiftLoggerPlan,
+  buildBlockLoggerPlan,
+  isLoggableBlock,
   countableSession,
   dayOfWeekOf,
   exerciseProgress,
@@ -84,6 +86,7 @@ import {
   makeUpHref,
   sessionCompletion,
   splitLoggedLifts,
+  blockLogHref,
   type LinkedLift,
 } from "./helpers";
 import type {
@@ -150,6 +153,7 @@ function sessionViews(
     | "today"
     | "liftDates"
     | "linkedLifts"
+    | "linkedBlocks"
     | "rideDates"
     | "rawRideDates"
     | "makeUps"
@@ -186,6 +190,10 @@ function sessionViews(
       (o) => o.programSessionId === s.session.id && o.date === plan.date,
     );
     const countable = countableSession(s);
+    const loggable = isLoggableBlock(s.session);
+    const blockLog = loggable
+      ? linkedLiftFor(ctx.linkedBlocks, s.session.id, plan.date)
+      : null;
     return {
       id: s.session.id,
       type: s.session.sessionType,
@@ -229,7 +237,13 @@ function sessionViews(
         linkedLifts: ctx.linkedLifts,
       }),
       checkable: CHECKABLE_TYPES.has(s.session.sessionType),
+      logHref:
+        loggable && s.visible && !blockLog && plan.date <= ctx.today
+          ? blockLogHref(s.session.id, plan.date)
+          : null,
+      blockLogId: blockLog?.id ?? null,
       checkedOff:
+        blockLog != null ||
         ctx.checkoffs.some(
           (c) => c.programSessionId === s.session.id && c.date === plan.date,
         ) ||
@@ -359,6 +373,8 @@ export type ProgramContext = {
   makeUps: ProgramMakeUp[];
   /** Logged lifts linked to the program session they fulfil. */
   linkedLifts: LinkedLift[];
+  /** Logged arms blocks, linked the same way; never counted as lifts. */
+  linkedBlocks: LinkedLift[];
   /** Latest unlinked strength session per day, for "View". */
   liftIdByDate: Map<string, string>;
   /** Fitness tests (grip, push-ups, ...) for the retest reminder. */
@@ -475,10 +491,17 @@ export async function loadProgramContext(
     settingRows,
     checks,
   );
-  const { liftDates, liftIdByDate, linkedLifts } = splitLoggedLifts(
-    logged,
-    new Set(loaded.sessions.map((s) => s.id)),
+  const blockIds = new Set(
+    loaded.sessions.filter(isLoggableBlock).map((s) => s.id),
   );
+  const isBlockLog = (l: Pick<StrengthSession, "programSessionId">) =>
+    l.programSessionId != null && blockIds.has(l.programSessionId);
+  const { liftDates, liftIdByDate, linkedLifts, linkedBlocks } =
+    splitLoggedLifts(
+      logged,
+      new Set(loaded.sessions.map((s) => s.id)),
+      blockIds,
+    );
 
   return {
     program,
@@ -495,7 +518,7 @@ export async function loadProgramContext(
     ),
     quadDrop: leftQuadDrop(kneeTests, today, settings.quadDropHoldN),
     calibration: calibrateSetTimes(
-      lifts,
+      lifts.filter((l) => !isBlockLog(l)),
       setKindLookup(program.sessions),
       today,
       settings,
@@ -503,6 +526,7 @@ export async function loadProgramContext(
     templates,
     liftDates,
     linkedLifts,
+    linkedBlocks,
     rawRideDates,
     makeUps,
     rideDates: applyRideMakeUps(rawRideDates, makeUps),
@@ -513,7 +537,10 @@ export async function loadProgramContext(
     coldPlungeToday:
       recovery.find((r) => r.checkinDate === today)?.coldPlungeCompleted ===
       true,
-    daysSinceLastLift: daysSinceLastLift(logged, today),
+    daysSinceLastLift: daysSinceLastLift(
+      logged.filter((l) => !isBlockLog(l)),
+      today,
+    ),
     sorenessToday:
       recovery.find((r) => r.checkinDate === today)?.sorenessLevel ?? null,
     restingHr: recovery.map((r) => ({
@@ -839,10 +866,15 @@ export async function getProgramToday(): Promise<ProgramToday | null> {
 export async function getStrengthProgramPlan(
   sessions: StrengthSession[],
   makeUp?: { sessionId: string; date: string } | null,
+  block?: { sessionId: string; date: string } | null,
 ): Promise<StrengthProgramPlan | null> {
   const ctx = await loadProgramContext();
   if (!ctx) return null;
   const { view, plan } = buildToday(ctx);
+  if (block) {
+    const found = blockPlan(ctx, view, sessions, block);
+    if (found) return found;
+  }
   const target = makeUp
     ? view.week
         .find((d) => d.date === makeUp.date)
@@ -904,6 +936,51 @@ export async function getStrengthProgramPlan(
               .join("\n\n"),
           }
         : loggerPlan,
+  };
+}
+
+/**
+ * An arms block for the logger, from this week's list (logHref). No knee
+ * check: it is upper body only. Null when it is not there to log.
+ */
+function blockPlan(
+  ctx: ProgramContext,
+  view: ProgramToday,
+  sessions: StrengthSession[],
+  block: { sessionId: string; date: string },
+): StrengthProgramPlan | null {
+  const target = view.week
+    .find((d) => d.date === block.date)
+    ?.sessions.find((s) => s.id === block.sessionId && s.logHref);
+  if (!target) return null;
+  const day = buildDayPlan(
+    ctx.program,
+    block.date,
+    view.kneeStatus,
+    ctx.settings,
+    ctx.flagsOn(ctx.today),
+  );
+  const planned = day.sessions.find((s) => s.session.id === target.id);
+  if (!planned) return null;
+  const blockIds = new Set(
+    ctx.program.sessions.filter(isLoggableBlock).map((s) => s.id),
+  );
+  return {
+    today: view,
+    sessionId: target.id,
+    makeUp: null,
+    block: { date: block.date, name: target.name },
+    plan: buildBlockLoggerPlan({
+      program: ctx.program,
+      planned,
+      info: day.info,
+      sessions: sessions.filter(
+        (s) => s.programSessionId != null && blockIds.has(s.programSessionId),
+      ),
+      sleepAverageHours: ctx.sleepAverage,
+      today: block.date,
+      settings: ctx.settings,
+    }),
   };
 }
 

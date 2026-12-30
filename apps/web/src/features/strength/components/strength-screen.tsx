@@ -12,14 +12,17 @@ type StrengthScreenProps = {
   error?: string;
   /** Load this missed program lift instead of today's. */
   makeUp?: { sessionId: string; date: string } | null;
+  /** Load this arms block instead of today's lift. */
+  block?: { sessionId: string; date: string } | null;
 };
 
 export async function StrengthScreen({
   editSessionId,
   error,
   makeUp = null,
+  block = null,
 }: StrengthScreenProps) {
-  const data = await getStrengthPageData(editSessionId, makeUp);
+  const data = await getStrengthPageData(editSessionId, makeUp, block);
 
   return (
     <div className="space-y-4 lg:space-y-6">

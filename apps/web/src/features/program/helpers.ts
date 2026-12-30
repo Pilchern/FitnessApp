@@ -71,18 +71,22 @@ export function splitLoggedLifts(
     "id" | "sessionDate" | "programSessionId"
   >[],
   knownSessionIds: ReadonlySet<string>,
+  /** Loggable blocks (arms): kept apart, they never count as a lift. */
+  blockIds: ReadonlySet<string> = new Set(),
 ): {
   liftDates: Set<string>;
   liftIdByDate: Map<string, string>;
   linkedLifts: LinkedLift[];
+  linkedBlocks: LinkedLift[];
 } {
   const liftDates = new Set<string>();
   const liftIdByDate = new Map<string, string>();
   const linkedLifts: LinkedLift[] = [];
+  const linkedBlocks: LinkedLift[] = [];
   for (const lift of lifts) {
     const programSessionId = lift.programSessionId ?? null;
     if (programSessionId != null && knownSessionIds.has(programSessionId)) {
-      linkedLifts.push({
+      (blockIds.has(programSessionId) ? linkedBlocks : linkedLifts).push({
         id: lift.id,
         programSessionId,
         date: lift.sessionDate,
@@ -92,7 +96,7 @@ export function splitLoggedLifts(
       liftIdByDate.set(lift.sessionDate, lift.id);
     }
   }
-  return { liftDates, liftIdByDate, linkedLifts };
+  return { liftDates, liftIdByDate, linkedLifts, linkedBlocks };
 }
 
 /**
@@ -222,6 +226,11 @@ export function applyRideMakeUps(
 /** /strength link that loads `sessionId` (scheduled on `date`) as a make-up. */
 export function makeUpHref(sessionId: string, date: string) {
   return `/strength?makeup=${encodeURIComponent(sessionId)}&date=${date}`;
+}
+
+/** /strength link that loads a loggable block scheduled on `date`. */
+export function blockLogHref(sessionId: string, date: string) {
+  return `/strength?block=${encodeURIComponent(sessionId)}&date=${date}`;
 }
 
 const RANGE_DASH = "–";
